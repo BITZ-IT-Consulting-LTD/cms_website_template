@@ -7,7 +7,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ siteContent.getContent('resources_page_title', 'Resources') }} <span class="text-accent-yellow">{{ siteContent.getContent('resources_page_title_highlight', 'and Statistics') }}</span>
+            {{ headingLead(siteContent.getContent('resources_page_title', 'Resources'), siteContent.getContent('resources_page_title_highlight', 'and Statistics')) }} <span class="text-accent-yellow">{{ siteContent.getContent('resources_page_title_highlight', 'and Statistics') }}</span>
           </h1>
           <p class="hero-subtitle">
             {{ siteContent.getContent('resources_page_subtitle', 'Access our library of official reports, awareness materials, and real-time helpline statistics.') }}
@@ -22,206 +22,7 @@
         <!-- ============================================ -->
         <!-- STATISTICS DASHBOARD SECTION                 -->
         <!-- ============================================ -->
-        <section aria-label="Statistics Dashboard" class="mb-20">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <div>
-              <h2 class="text-2xl lg:text-3xl font-bold text-secondary mb-3 lg:mb-4">
-                {{ siteContent.getContent('statistics_dashboard_title', 'Live Statistics') }}
-              </h2>
-              <p class="text-sm lg:text-base text-black/60 font-semibold">
-                {{ siteContent.getContent('statistics_dashboard_subtitle', 'Real-time data from the Sauti 116 Helpline') }}
-              </p>
-            </div>
-            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary/10 text-secondary text-xs font-black tracking-widest border border-secondary/20">
-              <BarChart class="w-4 h-4" />
-              {{ siteContent.getContent('resources_live_data_badge', 'Live Data') }}
-            </div>
-          </div>
-
-          <!-- Enhanced Quick Stats Cards -->
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-16">
-            <!-- Total Calls -->
-            <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl transition-all duration-300 group bg-gradient-to-br from-primary to-primary/80">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div class="relative z-10">
-                <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
-                   {{ formatNumber(dashboardStats.total_calls) }}
-                </div>
-                <p class="text-white/80 text-xs font-bold tracking-wider uppercase">
-                  {{ siteContent.getContent('stats_kpi_calls', 'Total Calls') }}
-                </p>
-              </div>
-            </div>
-
-            <!-- Total Cases -->
-            <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl transition-all duration-300 group bg-gradient-to-br from-secondary to-secondary/80">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div class="relative z-10">
-                <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
-                   {{ formatNumber(dashboardStats.total_cases) }}
-                </div>
-                <p class="text-white/80 text-xs font-bold tracking-wider uppercase">
-                  {{ siteContent.getContent('stats_kpi_cases', 'Total Cases') }}
-                </p>
-              </div>
-            </div>
-
-            <!-- Total GBV Cases -->
-            <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl transition-all duration-300 group bg-gradient-to-br from-hotline to-hotline/80">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div class="relative z-10">
-                <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
-                   {{ formatNumber(dashboardStats.total_gbv_cases) }}
-                </div>
-                <p class="text-white/80 text-xs font-bold tracking-wider uppercase">
-                  {{ siteContent.getContent('stats_kpi_gbv', 'Total GBV Cases') }}
-                </p>
-              </div>
-            </div>
-
-            <!-- Total SEA Cases -->
-            <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl transition-all duration-300 group bg-gradient-to-br from-emergency to-emergency/80">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div class="relative z-10">
-                <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
-                   {{ formatNumber(dashboardStats.total_sea_cases) }}
-                </div>
-                <p class="text-white/80 text-xs font-bold tracking-wider uppercase">
-                  {{ siteContent.getContent('stats_kpi_sea', 'Total SEA Cases') }}
-                </p>
-              </div>
-            </div>
-
-            <!-- Total Migrant Workers -->
-            <div class="relative overflow-hidden rounded-2xl p-4 sm:p-6 shadow-lg hover:shadow-xl transition-all duration-300 group bg-gradient-to-br from-secondary-light to-secondary-light/80">
-              <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div class="relative z-10">
-                <div class="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-1">
-                   {{ formatNumber(dashboardStats.total_migrant_workers) }}
-                </div>
-                <p class="text-white/80 text-xs font-bold tracking-wider uppercase">
-                  {{ siteContent.getContent('stats_kpi_migrant', 'Migrant Workers') }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Filter Bar -->
-          <div class="bg-neutral-offwhite rounded-2xl p-4 mb-8">
-            <div class="flex flex-wrap items-center gap-4">
-              <!-- Period Filter -->
-              <div class="flex items-center gap-2">
-                <label class="text-xs font-bold text-secondary/60 uppercase tracking-wider whitespace-nowrap">
-                  {{ siteContent.getContent('resources_filter_time_period', 'Time Period') }}
-                </label>
-                <div class="flex bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                  <button
-                    v-for="option in periodOptions"
-                    :key="option.value"
-                    @click="selectedPeriod = option.value; fetchDashboardData(true)"
-                    :class="[
-                      'px-4 py-2 text-xs font-bold transition-all',
-                      selectedPeriod === option.value
-                        ? 'bg-primary text-white'
-                        : 'text-secondary/70 hover:bg-gray-50'
-                    ]"
-                  >
-                    {{ option.label }}
-                  </button>
-                </div>
-              </div>
-
-              <!-- Case Type Filter (only for All Time view) -->
-              <div v-if="selectedPeriod === 'all'" class="flex items-center gap-2">
-                <label for="caseTypeFilter" class="text-xs font-bold text-secondary/60 uppercase tracking-wider whitespace-nowrap">
-                  {{ siteContent.getContent('resources_filter_case_type', 'Case Type') }}
-                </label>
-                <select
-                  id="caseTypeFilter"
-                  v-model="caseTypeFilter"
-                  class="rounded-xl border border-gray-100 bg-white px-4 py-2 text-xs font-bold text-secondary shadow-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                >
-                  <option value="All">All Types</option>
-                  <option value="Abuse">Abuse</option>
-                  <option value="Counseling">Counseling</option>
-                  <option value="Information Inquiry">Information</option>
-                </select>
-              </div>
-
-              <!-- Loading indicator -->
-              <div v-if="chartsLoading" class="flex items-center gap-2 text-primary">
-                <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span class="text-xs font-semibold">{{ siteContent.getContent('resources_loading_charts', 'Loading...') }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Enhanced Charts Grid (2x2) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <!-- Chart 1: Cases by Gender -->
-            <div class="chart-card group">
-              <div class="chart-card-bg bg-primary/5"></div>
-              <div class="relative z-10">
-                <div class="chart-header">
-                  <div class="chart-indicator bg-primary"></div>
-                  <h3 class="chart-title">{{ siteContent.getContent('resources_chart_gender_title', 'Cases by Gender') }}</h3>
-                </div>
-                <p class="chart-subtitle">{{ siteContent.getContent('resources_chart_gender_subtitle', 'Distribution of case types across genders') }}</p>
-                <div class="h-[350px]">
-                  <Bar :data="filteredCategoryBySex" :options="getChartOptions('Gender')" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Chart 2: Cases by Region -->
-            <div class="chart-card group">
-              <div class="chart-card-bg bg-secondary/5"></div>
-              <div class="relative z-10">
-                <div class="chart-header">
-                  <div class="chart-indicator bg-secondary"></div>
-                  <h3 class="chart-title">{{ siteContent.getContent('resources_chart_region_title', 'Cases by Region') }}</h3>
-                </div>
-                <p class="chart-subtitle">{{ siteContent.getContent('resources_chart_region_subtitle', 'Geographic distribution of reported cases') }}</p>
-                <div class="h-[350px]">
-                  <Bar :data="filteredCategoryByRegion" :options="getChartOptions('Region')" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Chart 3: Cases by Age Group -->
-            <div class="chart-card group">
-              <div class="chart-card-bg bg-hotline/5"></div>
-              <div class="relative z-10">
-                <div class="chart-header">
-                  <div class="chart-indicator bg-hotline"></div>
-                  <h3 class="chart-title">{{ siteContent.getContent('resources_chart_age_title', 'Cases by Age Group') }}</h3>
-                </div>
-                <p class="chart-subtitle">{{ siteContent.getContent('resources_chart_age_subtitle', 'Age demographics of reported cases') }}</p>
-                <div class="h-[350px]">
-                  <Bar :data="filteredCategoryByAgeGroup" :options="getChartOptions('Age Group')" />
-                </div>
-              </div>
-            </div>
-
-            <!-- Chart 4: Top Districts -->
-            <div class="chart-card group">
-              <div class="chart-card-bg bg-emergency/5"></div>
-              <div class="relative z-10">
-                <div class="chart-header">
-                  <div class="chart-indicator bg-emergency"></div>
-                  <h3 class="chart-title">{{ siteContent.getContent('resources_chart_district_title', 'Top Districts') }}</h3>
-                </div>
-                <p class="chart-subtitle">{{ siteContent.getContent('resources_chart_district_subtitle', 'Districts with highest case volumes') }}</p>
-                <div class="h-[350px]">
-                  <Bar :data="filteredCategoryByDistrict" :options="getChartOptions('District')" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <HelplineStatistics :site-content="siteContent" class="mb-20" />
 
         <!-- ============================================ -->
         <!-- SECTION DIVIDER                              -->
@@ -425,10 +226,10 @@
 </template>
 
 <script setup>
-  import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
+  import { headingLead } from '@/utils/headings'
+  import { ref, watch, onMounted, computed, nextTick } from 'vue'
   import { useRoute } from 'vue-router'
   import { useResourcesStore } from '@/store/resources'
-  import { useSettingsStore } from '@/store/settings'
   import { useSiteContent } from '@/composables/useSiteContent'
   import { api } from '@/utils/axios'
   import AppLoader from '@/components/common/AppLoader.vue'
@@ -438,56 +239,19 @@
     Search,
     ChevronDown,
     FileText,
-    BarChart,
     Link2,
     Check
   } from 'lucide-vue-next'
-  import {
-    Chart as ChartJS,
-    ArcElement,
-    Tooltip,
-    Legend,
-    BarElement,
-    CategoryScale,
-    LinearScale,
-    Title,
-    LineElement,
-    PointElement
-  } from 'chart.js'
-  import { Doughnut, Bar, Line } from 'vue-chartjs'
-
-  ChartJS.register(
-    ArcElement,
-    Tooltip,
-    Legend,
-    BarElement,
-    CategoryScale,
-    LinearScale,
-    Title,
-    LineElement,
-    PointElement
-  )
+  import HelplineStatistics from '@/components/statistics/HelplineStatistics.vue'
 
   defineOptions({
     name: 'ResourcesPage'
   })
 
   const resourcesStore = useResourcesStore()
-  const settingsStore = useSettingsStore()
   const siteContent = useSiteContent('resources')
   const route = useRoute()
   const downloadingSlug = ref(null)
-
-  const brand_colors = computed(() => ({
-    primary: settingsStore.settings.primary_color || '#2B4C7E',
-    secondary: settingsStore.settings.secondary_color || '#023047',
-    'secondary-light': settingsStore.settings.secondary_light_color || '#8ECAE6',
-    'hotline': settingsStore.settings.accent_orange_color || '#FB8500',
-    'accent-yellow': settingsStore.settings.accent_yellow_color || '#FFB703',
-    'emergency': settingsStore.settings.emergency_color || '#D00000',
-    'neutral-white': '#FFFFFF',
-    'neutral-offwhite': '#F8F9FA'
-  }))
 
   const resources = ref([])
   const loading = ref(true)
@@ -499,310 +263,16 @@
   const pagination = ref({ count: 0, next: null, previous: null })
   const expandedDescriptions = ref({})
 
-  // Statistics
-  const statsLoading = ref(true)
-  const statsError = ref(null)
-  const stats = ref(null)
-
-  // Call Statistics (v1 Normalized)
-  const callStatsLoading = ref(true)
-  const callStats = ref(null)
-
-  // Polling reference
-  let pollingInterval = null
-
-  // Fetch statistics
   onMounted(async () => {
-    await settingsStore.fetchGlobalSettings()
+    siteContent.fetchContent()
+    fetchList()
     try {
-      const [cats] = await Promise.all([
-        resourcesStore.fetchCategories(),
-        fetchList(),
-        fetchStats(),
-        fetchCallStats(),
-        siteContent.fetchContent()
-      ])
+      const cats = await resourcesStore.fetchCategories()
       categories.value = Array.isArray(cats) ? cats : []
-
-      // Setup polling every 3 minutes (180,000 ms)
-      pollingInterval = setInterval(fetchCallStats, 180000)
     } catch (error) {
-      console.error('Error initializing resources:', error)
-      categories.value = []
-    } finally {
-      loading.value = false
+      console.error('Error loading resource categories:', error)
     }
   })
-
-  onUnmounted(() => {
-    if (pollingInterval) {
-      clearInterval(pollingInterval)
-      pollingInterval = null
-    }
-  })
-
-  async function fetchStats() {
-    statsLoading.value = true
-    statsError.value = null
-    try {
-      const response = await api.get('/reports/stats/public/')
-      stats.value = response.data
-    } catch (err) {
-      console.error('Failed to fetch stats:', err)
-      statsError.value = 'Failed to load statistics. Please try again later.'
-    } finally {
-      statsLoading.value = false
-    }
-  }
-
-  async function fetchCallStats() {
-    callStatsLoading.value = true
-    try {
-      const response = await api.get('/v1/calls/stats/keypair/')
-      callStats.value = response.data
-    } catch (err) {
-      console.error('Failed to fetch call stats:', err)
-    } finally {
-      callStatsLoading.value = false
-    }
-  }
-
-  // Helpline Call Trends Chart
-  const callTrendData = computed(() => {
-    if (!callStats.value?.calls) return { labels: [], datasets: [] }
-
-    // Get all unique buckets (X-axis)
-    const buckets = new Set()
-    Object.values(callStats.value.calls).forEach(statusData => {
-      Object.keys(statusData).forEach(bucket => buckets.add(bucket))
-    })
-    const sortedBuckets = Array.from(buckets).sort((a, b) => parseInt(a) - parseInt(b))
-
-    // Format buckets as HH:MM
-    const labels = sortedBuckets.map(b => {
-      const totalSeconds = parseInt(b)
-      const hours = Math.floor(totalSeconds / 3600) % 24
-      const minutes = Math.floor((totalSeconds % 3600) / 60)
-      return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`
-    })
-
-    const statusColors = {
-      'answered': brand_colors.value['primary'],
-      'abandoned': brand_colors.value['hotline'],
-      'busy': brand_colors.value['secondary']
-    }
-
-    const datasets = Object.keys(callStats.value.calls).map(status => {
-      const color = statusColors[status.toLowerCase()] || brand_colors.value['secondary-light']
-      return {
-        label: status.charAt(0).toUpperCase() + status.slice(1),
-        borderColor: color,
-        backgroundColor: color + '22',
-        data: sortedBuckets.map(b => callStats.value.calls[status][b] || 0),
-        tension: 0.4,
-        fill: true,
-        pointRadius: 4,
-        pointHoverRadius: 6
-      }
-    })
-
-    return { labels, datasets }
-  })
-
-  const lineOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        position: 'top',
-        labels: {
-          usePointStyle: true,
-          font: { family: 'cronos-pro', weight: 'bold' },
-          color: brand_colors.value['secondary']
-        }
-      },
-      tooltip: {
-        mode: 'index',
-        intersect: false,
-        backgroundColor: brand_colors.value['secondary'],
-        titleFont: { family: 'cronos-pro', size: 14, weight: 'bold' },
-        bodyFont: { family: 'cronos-pro', size: 12 }
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        grid: { color: brand_colors.value['neutral-offwhite'] },
-        ticks: {
-          font: { family: 'cronos-pro', weight: 'bold' },
-          color: brand_colors.value['secondary'] + '80'
-        }
-      },
-      x: {
-        grid: { display: false },
-        ticks: {
-          font: { family: 'cronos-pro', weight: 'bold' },
-          color: brand_colors.value['secondary'] + '80'
-        }
-      }
-    }
-  }
-
-  // Chart data
-  const categoryChartData = computed(() => {
-    if (!stats.value?.by_category) return { labels: [], datasets: [] }
-
-    const labels = stats.value.by_category.map(item => formatCategory(item.category))
-    const data = stats.value.by_category.map(item => item.count)
-
-    return {
-      labels,
-      datasets: [{
-        backgroundColor: [
-          brand_colors.value['primary'],
-          brand_colors.value['hotline'],
-          brand_colors.value['secondary'],
-          brand_colors.value['secondary-light']
-        ],
-        borderWidth: 0,
-        data
-      }]
-    }
-  })
-
-  const timeChartData = computed(() => {
-    if (!stats.value?.over_time) return { labels: [], datasets: [] }
-
-    const labels = stats.value.over_time.map(item => {
-      const date = new Date(item.month)
-      return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
-    })
-    const data = stats.value.over_time.map(item => item.count)
-
-    return {
-      labels,
-      datasets: [{
-        label: 'Reports',
-        backgroundColor: brand_colors.value['primary'],
-        borderRadius: 16,
-        barThickness: 24,
-        data
-      }]
-    }
-  })
-
-  const doughnutOptions = {
-    responsive: true,
-    maintainAspectRatio: true,
-    cutout: '75%',
-    plugins: {
-      legend: {
-        position: 'bottom',
-        labels: {
-          padding: 32,
-          font: {
-            size: 11,
-            weight: '900',
-            family: 'cronos-pro'
-          },
-          usePointStyle: true,
-          pointStyle: 'rectRounded',
-          color: brand_colors.value['secondary']
-        }
-      },
-      tooltip: {
-        backgroundColor: brand_colors.value['secondary'],
-        padding: 16,
-        titleFont: {
-          size: 14,
-          weight: '900'
-        },
-        bodyFont: {
-          size: 13,
-          weight: '700'
-        },
-        cornerRadius: 16,
-        displayColors: false
-      }
-    }
-  }
-
-  const barOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: false
-      },
-      tooltip: {
-        backgroundColor: brand_colors.value['secondary'],
-        padding: 16,
-        titleFont: {
-          size: 14,
-          weight: '900'
-        },
-        bodyFont: {
-          size: 13,
-          weight: '700'
-        },
-        cornerRadius: 16,
-        displayColors: false
-      }
-    },
-    scales: {
-      y: {
-        beginAtZero: true,
-        ticks: {
-          stepSize: 1,
-          font: {
-            size: 11,
-            weight: '900',
-            family: 'cronos-pro'
-          },
-          color: brand_colors.value['primary'] + '80'
-        },
-        grid: {
-          color: brand_colors.value['primary'] + '20',
-          drawBorder: false
-        }
-      },
-      x: {
-        ticks: {
-          font: {
-            size: 11,
-            weight: '900',
-            family: 'cronos-pro'
-          },
-          color: brand_colors.value['primary'] + '80'
-        },
-        grid: {
-          display: false
-        }
-      }
-    }
-  }
-
-  function formatCategory(code) {
-    const map = {
-      'CHILD_PROTECTION': 'Child Protection',
-      'GBV': 'Gender-Based Violence',
-      'MIGRANT': 'Migrant Worker',
-      'PSEA': 'PSEA'
-    }
-    return map[code] || code
-  }
-
-  function getCategoryCount(category) {
-    if (!stats.value?.by_category) return 0
-    const found = stats.value.by_category.find(item => item.category === category)
-    return found ? found.count : 0
-  }
-
-  function getStatusCount(status) {
-    if (!stats.value?.by_status) return 0
-    const found = stats.value.by_status.find(item => item.status === status)
-    return found ? found.count : 0
-  }
 
   // Filtered resources based on format (client-side filtering)
   const filteredResources = computed(() => {
@@ -823,44 +293,51 @@
     expandedDescriptions.value[resourceId] = !expandedDescriptions.value[resourceId]
   }
 
-  watch([search, category, language], () => {
-    fetchList()
+  const page = ref(1)
+  watch([category, language], () => fetchList(1))
+
+  // Wait for a pause in typing rather than asking the server per letter.
+  let searchTimer = null
+  watch(search, () => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => fetchList(1), 300)
   })
 
-  async function fetchList() {
+  let latestList = 0
+  async function fetchList(toPage = page.value) {
+    const request = ++latestList
+    page.value = toPage
     loading.value = true
     try {
-      const params = {
-        status: 'PUBLISHED'
-      }
+      const params = { status: 'PUBLISHED' }
+      if (toPage > 1) params.page = toPage
       if (search.value) params.search = search.value
       if (category.value) params.category = category.value
       if (language.value) params.language = language.value
       await resourcesStore.fetchResources(params)
+      if (request !== latestList) return
       resources.value = Array.isArray(resourcesStore.resources) ? resourcesStore.resources : []
       pagination.value = resourcesStore.pagination || { count: 0, next: null, previous: null }
     } catch (error) {
+      if (request !== latestList) return
       console.error('Error fetching resources:', error)
       resources.value = []
     } finally {
-      loading.value = false
+      if (request === latestList) loading.value = false
     }
   }
 
   async function downloadResource(resource) {
     if (!resource?.slug || !resource?.file) return
+    // Open first: browsers block windows opened after waiting for the server.
+    window.open(resource.file, '_blank', 'noopener,noreferrer')
     downloadingSlug.value = resource.slug
     try {
-      // Increment download_count on backend (ResourceDetailView.retrieve)
-      await api.resources.get(resource.slug)
-      // Open the actual file URL
-      window.open(resource.file, '_blank', 'noopener,noreferrer')
-      // Refresh list so counts update in UI
-      await fetchList()
+      const { data } = await api.resources.countDownload(resource.slug)
+      resource.download_count = data.download_count
     } catch (error) {
-      console.error('Failed to download resource:', error)
-      // Fall back to opening file anyway
-      window.open(resource.file, '_blank', 'noopener,noreferrer')
+      // The visitor has the file; only the count was missed.
+      console.warn('Download not counted:', error.message)
     } finally {
       downloadingSlug.value = null
     }
@@ -971,22 +448,11 @@
   }, { once: true })
 
   function nextPage() {
-    if (!pagination.value.next) return
-    fetchList()
+    if (pagination.value.next) fetchList(page.value + 1)
   }
 
   function prevPage() {
-    if (!pagination.value.previous) return
-    fetchList()
-  }
-
-  function getLanguageName(code) {
-    const languages = {
-      'en': 'English',
-      'lg': 'Luganda',
-      'sw': 'Swahili'
-    }
-    return languages[code] || code.toUpperCase()
+    if (pagination.value.previous) fetchList(page.value - 1)
   }
 
   function isAudio(resource) {
@@ -995,396 +461,10 @@
     const exts = ['mp3', 'm4a', 'wav', 'ogg']
     return exts.some(ext => type.includes(ext) || url.endsWith(`.${ext}`))
   }
-  // --- Dashboard Statistics Logic with Caching ---
-  const DASHBOARD_CACHE_KEY = 'sauti-dashboard-cache'
-  const DASHBOARD_TTL = 10 * 60 * 1000 // 10 minutes
-
-  // Load cached data immediately on initialization
-  const loadCachedDashboard = () => {
-    try {
-      const cached = localStorage.getItem(DASHBOARD_CACHE_KEY)
-      if (cached) {
-        const { stats, charts, timestamp } = JSON.parse(cached)
-        if (stats && charts) {
-          return { stats, charts, isFresh: Date.now() - timestamp < DASHBOARD_TTL }
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to load dashboard cache:', e)
-    }
-    return null
-  }
-
-  const saveDashboardCache = (stats, charts) => {
-    try {
-      localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify({
-        stats,
-        charts,
-        timestamp: Date.now()
-      }))
-    } catch (e) {
-      console.warn('Failed to save dashboard cache:', e)
-    }
-  }
-
-  // Initialize with cached data if available
-  const cachedData = loadCachedDashboard()
-
-  const dashboardStats = ref(cachedData?.stats || {
-    total_calls: 0,
-    total_cases: 0,
-    total_gbv_cases: 0,
-    total_sea_cases: 0,
-    total_migrant_workers: 0
-  })
-
-  const dashboardCharts = ref(cachedData?.charts || {
-    categoryBySex: { labels: [], datasets: [] },
-    categoryByRegion: { labels: [], datasets: [] },
-    categoryByAgeGroup: { labels: [], datasets: [] },
-    categoryByDistrict: { labels: [], datasets: [] }
-  })
-
-  const caseTypeFilter = ref('All')
-  const chartsLoading = ref(!cachedData) // Only show loading if no cache
-  const dashboardInitialized = ref(!!cachedData)
-
-  // Time period filter for dashboard charts
-  const selectedPeriod = ref('year')
-  const periodOptions = [
-    { value: 'year', label: 'This Year' },
-    // { value: 'all', label: 'All Time' },
-    // { value: 'month', label: 'This Month' },
-    // { value: 'week', label: 'This Week' }
-  ]
-
-  // --- Category-to-CaseType Mapping ---
-  const ABUSE_CATEGORIES = [
-    'Child Neglect', 'Sexual Violence', 'Physical Violence', 'Child Exploitation',
-    'Economic Violence', 'Emotional & Psychological Abuse', 'Harmful Tranditional Practices',
-    'Murder', 'Online Sexual Abuse & Violence', 'Others', 'Threatening Violence',
-    'Trafficking in Persons'
-  ]
-
-  const COUNSELING_CATEGORIES = [
-    'Addiction', 'Boy/Girl Relationship', 'Career Guidance', 'Child Custody',
-    'Child In Conflict with the Law', 'Child to Child Sex', 'Denial of conjugal rights',
-    'Differently Abled Persons', 'Discrimination', 'Family Issues', 'HIV Counselling',
-    'Juvenile Deliquence', 'Legal Issues', 'Life Skills', 'Loss and Grief', 'Lost Child',
-    'Medical_Care', 'Mental Issues', 'Orphans', 'Parent or Child Relationship',
-    'Parental Guidance', 'Peer Influence', 'Property_Rights', 'Reproductive Health Issues',
-    'Run Away Child', 'Self Esteem', 'Street Child', 'Stress/Depression',
-    'Student or Teacher Relationship', 'Bestiality'
-  ]
-
-  const INFO_CATEGORIES = [
-    'Appreciation', 'Birth Registration', 'Case Update', 'Employment/Job',
-    'Financial Aid', 'In Need of School Fees', 'Information on Helpline Services',
-    'Inquiry on Other Services', 'Medical Aid', 'Outbreaks', 'Pre-trial Briefing',
-    'Topical Issues (Child rights, Biology etc)'
-  ]
-
-  // --- Filter Logic ---
-  const getAllowedCategories = () => {
-    switch (caseTypeFilter.value) {
-      case 'Abuse': return ABUSE_CATEGORIES
-      case 'Counseling': return COUNSELING_CATEGORIES
-      case 'Information Inquiry': return INFO_CATEGORIES
-      default: return null
-    }
-  }
-
-  const filterChartData = (chartData) => {
-    const allowed = getAllowedCategories()
-    if (!allowed) return chartData
-    if (!chartData || !chartData.labels || !chartData.labels.length) return chartData
-
-    const indices = []
-    chartData.labels.forEach((label, i) => {
-      if (allowed.includes(label)) indices.push(i)
-    })
-
-    return {
-      labels: indices.map(i => chartData.labels[i]),
-      datasets: chartData.datasets.map(ds => ({
-        ...ds,
-        data: indices.map(i => ds.data[i])
-      }))
-    }
-  }
-
-  const filteredCategoryBySex = computed(() => filterChartData(dashboardCharts.value.categoryBySex))
-  const filteredCategoryByRegion = computed(() => filterChartData(dashboardCharts.value.categoryByRegion))
-  const filteredCategoryByAgeGroup = computed(() => filterChartData(dashboardCharts.value.categoryByAgeGroup))
-  const filteredCategoryByDistrict = computed(() => filterChartData(dashboardCharts.value.categoryByDistrict))
-
-  // Helper Functions
-  const formatNumber = (num) => {
-    return num !== null && num !== undefined ? num.toLocaleString() : '0'
-  }
-
-  const getBrandColor = (index) => {
-    // Enhanced color palette with high contrast for white backgrounds
-    // Using vibrant, saturated colors that maintain accessibility
-    const palette = [
-      '#007BBF', // Sauti Blue (Primary)
-      '#006837', // Dark Green
-      '#FB8500', // Orange
-      '#2B4C7E', // Navy Blue
-      '#ED1C24', // Red
-      '#10B981', // Emerald
-      '#8B5CF6', // Purple
-      '#F59E0B', // Amber
-      '#EC4899', // Pink
-      '#14B8A6', // Teal
-      '#6366F1', // Indigo
-      '#EF4444'  // Bright Red
-    ]
-    return palette[index % palette.length]
-  }
-
-  // API Fetch Logic for Dashboard - Now with caching
-  const fetchDashboardData = async (forceRefresh = false) => {
-    // If we have fresh cached data and not forcing refresh, skip API call
-    const cached = loadCachedDashboard()
-    if (!forceRefresh && cached?.isFresh && dashboardInitialized.value) {
-      console.log('[Dashboard] Using fresh cache, skipping API call')
-      return
-    }
-
-    // Only show loading spinner if we don't have any data yet
-    if (!dashboardInitialized.value) {
-      chartsLoading.value = true
-    }
-
-    try {
-      // Fetch real statistics from the external Sauti helpline system
-      const statsResponse = await api.get('/dashboard/helpline-stats/')
-
-      const newStats = statsResponse.data ? {
-        total_calls: statsResponse.data.total_calls || 0,
-        total_cases: statsResponse.data.total_cases || 0,
-        total_gbv_cases: statsResponse.data.total_gbv_cases || 0,
-        total_sea_cases: statsResponse.data.total_sea_cases || 0,
-        total_migrant_workers: statsResponse.data.total_migrant_workers || 0
-      } : dashboardStats.value
-
-      dashboardStats.value = newStats
-
-      const mapChartData = (apiData) => {
-          if (!apiData) return { labels: [], datasets: [] }
-          return {
-              labels: apiData.labels || [],
-              datasets: (apiData.datasets || []).map((ds, index) => ({
-                  label: ds.label,
-                  data: ds.data,
-                  backgroundColor: getBrandColor(index),
-                  borderRadius: 6,
-                  borderSkipped: false
-              }))
-          }
-      }
-
-      // Fetch chart data from the helpline system with period filter
-      const chartsResponse = await api.get(`/dashboard/helpline-charts/?period=${selectedPeriod.value}`)
-      if (chartsResponse.data) {
-        const newCharts = {
-          categoryBySex: mapChartData(chartsResponse.data.categoryBySex),
-          categoryByRegion: mapChartData(chartsResponse.data.categoryByRegion),
-          categoryByAgeGroup: mapChartData(chartsResponse.data.categoryByAgeGroup),
-          categoryByDistrict: mapChartData(chartsResponse.data.categoryByDistrict)
-        }
-        dashboardCharts.value = newCharts
-
-        // Save to cache
-        saveDashboardCache(newStats, newCharts)
-      }
-
-      dashboardInitialized.value = true
-    } catch (err) {
-      console.warn('Statistics dashboard data unavailable:', err)
-    } finally {
-      chartsLoading.value = false
-    }
-  }
-
-  // Load dashboard data on mount - fetch in background if cache exists
-  onMounted(() => {
-    if (cachedData?.isFresh) {
-      // Have fresh cache - fetch in background without loading state
-      console.log('[Dashboard] Using cached data, refreshing in background')
-      fetchDashboardData()
-    } else {
-      // No cache or stale - fetch with loading state
-      fetchDashboardData()
-    }
-  })
-
-  // Improved Chart Options with cleaner design
-  const getChartOptions = (xAxisLabel = '') => {
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {
-        mode: 'index',
-        intersect: false,
-      },
-      plugins: {
-        legend: {
-          display: true,
-          position: 'bottom',
-          labels: {
-            usePointStyle: true,
-            pointStyle: 'circle',
-            boxWidth: 8,
-            padding: 16,
-            font: { family: 'cronos-pro', weight: '600', size: 10 },
-            color: '#023047'
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(2, 48, 71, 0.95)',
-          titleFont: { family: 'cronos-pro', size: 13, weight: '700' },
-          bodyFont: { family: 'cronos-pro', size: 11 },
-          padding: 12,
-          cornerRadius: 8,
-          displayColors: true,
-          boxPadding: 4,
-          callbacks: {
-            label: (context) => {
-              const value = context.parsed.y || context.parsed.x || 0
-              return ` ${context.dataset.label}: ${value.toLocaleString()}`
-            }
-          }
-        }
-      },
-      scales: {
-        x: {
-          stacked: true,
-          grid: { display: false },
-          border: { display: false },
-          ticks: {
-            font: { family: 'cronos-pro', weight: '700', size: 10 },
-            color: '#023047',
-            maxRotation: 45,
-            minRotation: 0
-          },
-          title: {
-            display: !!xAxisLabel,
-            text: xAxisLabel,
-            font: { family: 'cronos-pro', weight: '700', size: 11 },
-            color: '#023047',
-            padding: { top: 8 }
-          }
-        },
-        y: {
-          stacked: true,
-          beginAtZero: true,
-          grid: {
-            color: 'rgba(0, 0, 0, 0.04)',
-            drawBorder: false
-          },
-          border: { display: false },
-          ticks: {
-            font: { family: 'cronos-pro', weight: '600', size: 10 },
-            color: 'rgba(2, 48, 71, 0.6)',
-            padding: 8,
-            callback: (value) => {
-              if (value >= 1000) {
-                return (value / 1000).toFixed(0) + 'k'
-              }
-              return value
-            }
-          },
-          title: {
-            display: true,
-            text: 'Number of Cases',
-            font: { family: 'cronos-pro', weight: '700', size: 11 },
-            color: '#023047',
-            padding: { bottom: 8 }
-          }
-        }
-      }
-    }
-  }
-
-  // Keep old function for backward compatibility
-  const getDashboardOptions = (horizontal) => getChartOptions('')
-
 </script>
 
 <style scoped>
 /* Hero Banner */
 /* Hero banner styles are global now — see .hero-banner et al. in main.css */
 
-/* Chart Card Styles */
-.chart-card {
-  position: relative;
-  background: white;
-  border-radius: 1.5rem;
-  padding: 1.5rem;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
-  overflow: hidden;
-}
-
-.chart-card:hover {
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
-  transform: translateY(-2px);
-}
-
-.chart-card-bg {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 16rem;
-  height: 16rem;
-  border-radius: 50%;
-  transform: translate(50%, -50%);
-  transition: transform 0.7s ease;
-}
-
-.chart-card:hover .chart-card-bg {
-  transform: translate(50%, -50%) scale(1.1);
-}
-
-.chart-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.25rem;
-}
-
-.chart-indicator {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.chart-title {
-  font-size: 1.125rem;
-  font-weight: 900;
-  color: rgb(var(--color-secondary));
-  letter-spacing: -0.01em;
-}
-
-.chart-subtitle {
-  font-size: 0.75rem;
-  color: rgba(0, 0, 0, 0.5);
-  font-weight: 500;
-  margin-bottom: 1rem;
-  padding-left: 1.375rem;
-}
-
-@media (max-width: 640px) {
-  .chart-card {
-    padding: 1rem;
-  }
-
-  .chart-title {
-    font-size: 1rem;
-  }
-}
 </style>

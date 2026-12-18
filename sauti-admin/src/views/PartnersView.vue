@@ -60,7 +60,7 @@
         <div class="space-y-2 text-sm text-gray-500">
           <div class="flex items-center">
             <span class="font-medium text-gray-700 mr-2">Type:</span>
-            <span>{{ partner.type }}</span>
+            <span>{{ partner.partner_type_display || 'Not set' }}</span>
           </div>
 
           <div v-if="partner.website" class="flex items-center">

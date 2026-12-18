@@ -6,7 +6,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ siteContent.getContent('operations_page_title', 'How We') }} <span class="text-accent-yellow">{{ siteContent.getContent('operations_page_title_highlight', 'Operate') }}</span>
+            {{ headingLead(siteContent.getContent('operations_page_title', 'How We'), siteContent.getContent('operations_page_title_highlight', 'Operate')) }} <span class="text-accent-yellow">{{ siteContent.getContent('operations_page_title_highlight', 'Operate') }}</span>
           </h1>
           <p class="hero-subtitle">
             {{ siteContent.getContent('operations_page_subtitle', 'Sauti is a Swahili word that means voice. Discover how we serve every citizen across Uganda 24/7.') }}
@@ -20,7 +20,7 @@
       <section class="mb-8 md:mb-16">
         <div class="text-center mb-6 md:mb-12 px-4">
           <h2 class="text-lg md:text-2xl lg:text-3xl font-bold text-secondary tracking-tight break-words">
-            {{ siteContent.getContent('operations_journey_title', 'The Journey of a') }} <span class="text-primary">{{ siteContent.getContent('operations_journey_title_highlight', 'Voice') }}</span>
+            {{ headingLead(siteContent.getContent('operations_journey_title', 'The Journey of a'), siteContent.getContent('operations_journey_title_highlight', 'Voice')) }} <span class="text-primary">{{ siteContent.getContent('operations_journey_title_highlight', 'Voice') }}</span>
           </h2>
           <div class="w-16 h-1 bg-primary mx-auto mt-2 md:mt-4 rounded-full"></div>
           <p class="text-xs md:text-sm lg:text-base text-black/60 font-semibold mt-2 md:mt-4 max-w-2xl mx-auto break-words">
@@ -181,7 +181,7 @@
               </div>
 
               <h2 class="text-base md:text-xl lg:text-2xl font-bold text-secondary mb-2 leading-tight break-words">
-                {{ siteContent.getContent('operations_infra_title', 'A Robust Infrastructure for') }} <span class="text-primary">{{ siteContent.getContent('operations_infra_title_highlight', 'Nationwide Impact') }}</span>
+                {{ headingLead(siteContent.getContent('operations_infra_title', 'A Robust Infrastructure for'), siteContent.getContent('operations_infra_title_highlight', 'Nationwide Impact')) }} <span class="text-primary">{{ siteContent.getContent('operations_infra_title_highlight', 'Nationwide Impact') }}</span>
               </h2>
 
               <p class="text-xs md:text-sm text-black/60 font-semibold mb-3 md:mb-4 leading-relaxed break-words">
@@ -207,7 +207,7 @@
       <section class="mb-8 md:mb-16">
         <div class="text-center mb-6 md:mb-10 px-4">
           <h2 class="text-lg md:text-2xl lg:text-3xl font-bold text-secondary tracking-tight break-words">
-            {{ siteContent.getContent('operations_key_facts_title', 'Operations at a') }} <span class="text-primary">{{ siteContent.getContent('operations_key_facts_title_highlight', 'Glance') }}</span>
+            {{ headingLead(siteContent.getContent('operations_key_facts_title', 'Operations at a'), siteContent.getContent('operations_key_facts_title_highlight', 'Glance')) }} <span class="text-primary">{{ siteContent.getContent('operations_key_facts_title_highlight', 'Glance') }}</span>
           </h2>
           <div class="w-16 h-1 bg-primary mx-auto mt-2 md:mt-4 rounded-full"></div>
           <p class="text-xs md:text-sm lg:text-base text-black/60 font-semibold mt-2 md:mt-4 max-w-2xl mx-auto break-words">
@@ -234,7 +234,7 @@
       <section class="mb-6 md:mb-12">
         <div class="text-center mb-6 md:mb-10 px-4">
           <h2 class="text-lg md:text-2xl lg:text-3xl font-bold text-secondary mb-2 md:mb-3 break-words">
-            {{ siteContent.getContent('services_section_title', 'Services We') }} <span class="text-primary">{{ siteContent.getContent('services_section_title_highlight', 'Offer') }}</span>
+            {{ headingLead(siteContent.getContent('services_section_title', 'Services We'), siteContent.getContent('services_section_title_highlight', 'Offer')) }} <span class="text-primary">{{ siteContent.getContent('services_section_title_highlight', 'Offer') }}</span>
           </h2>
           <p class="text-sm md:text-base lg:text-lg text-black/60 font-semibold max-w-2xl mx-auto leading-relaxed break-words">
             {{ siteContent.getContent('services_section_subtitle', 'Comprehensive support systems protecting and empowering every voice in Uganda.') }}
@@ -280,6 +280,7 @@
 </template>
 
 <script setup>
+import { headingLead } from '@/utils/headings'
 import { onMounted, ref, computed } from 'vue'
 import { useSettingsStore } from '@/store/settings'
 import { useSiteContent } from '@/composables/useSiteContent'

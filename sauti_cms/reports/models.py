@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from simple_history.models import HistoricalRecords
 import base64
 
@@ -103,6 +104,21 @@ class Report(models.Model):
     forwarded_to_openchs_at = models.DateTimeField(null=True, blank=True)
     openchs_case_id = models.CharField(max_length=100, blank=True, null=True, help_text="ID from OpenCHS system")
     
+    # Delivery to the helpline's "Other Channels" page (see reports/openchs.py).
+    # Blank means the report was never queued, e.g. it predates the connection.
+    class HelplineStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Waiting to be sent'
+        SENT = 'SENT', 'Sent'
+
+    helpline_status = models.CharField(
+        max_length=10, choices=HelplineStatus.choices, blank=True, default='', db_index=True
+    )
+    helpline_sent_at = models.DateTimeField(null=True, blank=True)
+    helpline_message_id = models.CharField(max_length=50, blank=True, default='')
+    helpline_attempts = models.PositiveIntegerField(default=0)
+    helpline_last_attempt_at = models.DateTimeField(null=True, blank=True)
+    helpline_error = models.CharField(max_length=200, blank=True, default='')
+
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.TextField(blank=True)
     
@@ -110,7 +126,10 @@ class Report(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
     
-    history = HistoricalRecords()
+    history = HistoricalRecords(excluded_fields=[
+        'helpline_status', 'helpline_sent_at', 'helpline_message_id',
+        'helpline_attempts', 'helpline_last_attempt_at', 'helpline_error',
+    ])
     
     class Meta:
         ordering = ['-created_at']
@@ -163,6 +182,48 @@ class Report(models.Model):
         blank=True,
         help_text='Specific incident type chosen during intake'
     )
+
+    # Optional questions on the public form. Blank means the reporter skipped
+    # them, or that the report is from before they were asked.
+    class Relationship(models.TextChoices):
+        # The values are the helpline's own names, so they match its list.
+        MOTHER = 'Mother', 'Mother'
+        FATHER = 'Father', 'Father'
+        STEP_MOTHER = 'Step Mother', 'Step Mother'
+        STEP_FATHER = 'Step Father', 'Step Father'
+        SISTER = 'Sister', 'Sister'
+        BROTHER = 'Brother', 'Brother'
+        GRANDMOTHER = 'Grandmother', 'Grandmother'
+        GRANDFATHER = 'Grandfather', 'Grandfather'
+        AUNT = 'Aunt', 'Aunt'
+        UNCLE = 'Uncle', 'Uncle'
+        DAUGHTER = 'Daughter', 'Daughter'
+        SON = 'Son', 'Son'
+        WIFE = 'Wife', 'Wife'
+        HUSBAND = 'Husband', 'Husband'
+        OTHER_FAMILY = 'Other Family', 'Other Family'
+        FRIEND = 'Friend', 'Friend'
+        NEIGHBOR = 'Neighbor', 'Neighbor'
+        TEACHER = 'Teacher', 'Teacher'
+        HEALTH_WORKER = 'Health Worker', 'Health Worker'
+        POLICE = 'Police officer', 'Police officer'
+        LC = 'LC', 'LC'
+        NOT_RELATED = 'Other/Not related', 'Other/Not related'
+
+    perpetrator_name = models.CharField(
+        max_length=200, blank=True, default='',
+        help_text='Who the reporter says is responsible'
+    )
+    relationship_to_victim = models.CharField(
+        max_length=50, choices=Relationship.choices, blank=True, default='',
+        help_text="Reporter's relationship to the victim, when reporting for someone else"
+    )
+    # Only for someone reporting about another person. On a self-report the
+    # reporter is the affected person, whose age and sex are already recorded.
+    reporter_age = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(130)]
+    )
+    reporter_gender = models.CharField(max_length=10, choices=Gender.choices, blank=True, default='')
 
     affected_persons = models.JSONField(
         default=list,

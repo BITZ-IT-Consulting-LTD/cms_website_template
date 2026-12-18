@@ -26,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
   // rather than a role's name.
   const isAdmin = computed(() => !!user.value?.is_admin)
   const isEditor = computed(() => isAdmin.value || !!user.value?.permissions?.includes('manage_posts'))
+  const hasPermission = (codename) => isAdmin.value || !!user.value?.permissions?.includes(codename)
   const userFullName = computed(() => {
     if (!user.value) return ''
     return `${user.value.first_name || ''} ${user.value.last_name || ''}`.trim() || user.value.username
@@ -124,6 +125,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     isAdmin,
     isEditor,
+    hasPermission,
     userFullName,
     
     // Actions

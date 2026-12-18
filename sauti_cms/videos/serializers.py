@@ -6,6 +6,7 @@ class VideoCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = VideoCategory
         fields = ['id', 'name', 'slug', 'description', 'created_at']
+        read_only_fields = ['slug', 'created_at']
 
 
 def _relative_file_url(file_field):
@@ -31,7 +32,7 @@ def _author_name(user):
 
 class VideoSerializer(serializers.ModelSerializer):
     category = VideoCategorySerializer(read_only=True)
-    category_id = serializers.IntegerField(write_only=True, required=False)
+    category_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     author_name = serializers.CharField(source='author.get_full_name', read_only=True)
     youtube_id = serializers.CharField(read_only=True)
     youtube_embed_url = serializers.CharField(read_only=True)
@@ -77,17 +78,14 @@ class VideoSerializer(serializers.ModelSerializer):
         return video
     
     def update(self, instance, validated_data):
+        has_category = 'category_id' in validated_data
         category_id = validated_data.pop('category_id', None)
         
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         
-        if category_id is not None:
-            try:
-                category = VideoCategory.objects.get(id=category_id)
-                instance.category = category
-            except VideoCategory.DoesNotExist:
-                instance.category = None
+        if has_category:
+            instance.category = VideoCategory.objects.filter(id=category_id).first()
         
         instance.save()
         return instance

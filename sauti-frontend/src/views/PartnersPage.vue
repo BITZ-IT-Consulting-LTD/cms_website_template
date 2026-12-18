@@ -4,7 +4,7 @@
     <header class="page-header">
       <div class="container-custom">
         <h1 class="page-header-title">
-          {{ siteContent.getContent('partners_page_title_prefix', 'Our') }} <span class="text-primary">{{ siteContent.getContent('partners_page_title_highlight', 'Partners') }}</span>
+          {{ headingLead(siteContent.getContent('partners_page_title_prefix', 'Our'), siteContent.getContent('partners_page_title_highlight', 'Partners')) }} <span class="text-primary">{{ siteContent.getContent('partners_page_title_highlight', 'Partners') }}</span>
         </h1>
         <p class="page-header-subtitle">
           {{ siteContent.getContent('partners_page_subtitle', 'Working together with organizations committed to protecting children and vulnerable communities across Uganda.') }}
@@ -107,6 +107,7 @@
 </template>
 
 <script setup>
+  import { headingLead } from '@/utils/headings'
   import { ref, onMounted } from 'vue'
   import { usePartnersStore } from '@/store/partners'
   import { useSiteContent } from '@/composables/useSiteContent'

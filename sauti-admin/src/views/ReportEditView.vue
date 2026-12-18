@@ -27,7 +27,7 @@
     </div>
 
     <!-- Edit Form -->
-    <div v-else class="space-y-6">
+    <div v-if="!loading && report.id" class="space-y-6">
       <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <h2 class="text-lg font-semibold text-gray-900 mb-4">Report Management</h2>
 
@@ -64,6 +64,27 @@
             </div>
           </div>
 
+          <!-- Assignment & OpenCHS -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="assigned_to" class="block text-sm font-medium text-gray-700 mb-2">Assigned To</label>
+              <select id="assigned_to" v-model="form.assigned_to"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500">
+                <option :value="null">Unassigned</option>
+                <option v-for="person in assigneeOptions" :key="person.id" :value="person.id">{{ person.name }}</option>
+              </select>
+              <p v-if="form.status === 'ESCALATED' && report.status !== 'ESCALATED'" class="mt-1 text-xs text-gray-500">
+                Saving emails this person, or everyone who manages reports if nobody is assigned.
+              </p>
+            </div>
+            <div>
+              <label for="openchs_case_id" class="block text-sm font-medium text-gray-700 mb-2">OpenCHS Case ID</label>
+              <input id="openchs_case_id" v-model.trim="form.openchs_case_id" type="text" maxlength="100"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              <p class="mt-1 text-xs text-gray-500">The number this case has in OpenCHS, once it has been entered there.</p>
+            </div>
+          </div>
+
           <!-- Case Description -->
           <div>
             <label for="description" class="block text-sm font-medium text-gray-700 mb-2">
@@ -83,8 +104,26 @@
               class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
           </div>
 
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="victim_location" class="block text-sm font-medium text-gray-700 mb-2">Victim / Affected-Person Location</label>
+              <input id="victim_location" v-model="form.victim_location" type="text" maxlength="200"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            </div>
+            <div>
+              <label for="incident_type" class="block text-sm font-medium text-gray-700 mb-2">Incident Type</label>
+              <input id="incident_type" v-model="form.incident_type" type="text" maxlength="200"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            </div>
+          </div>
+
           <!-- Contact Information -->
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="alternative_contact" class="block text-sm font-medium text-gray-700 mb-2">Alternative Contact</label>
+              <input id="alternative_contact" v-model="form.alternative_contact" type="text" maxlength="100"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            </div>
             <div>
               <label for="contact_name" class="block text-sm font-medium text-gray-700 mb-2">
                 Contact Name
@@ -106,6 +145,41 @@
               <input id="contact_email" v-model="form.contact_email" type="email"
                 class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
             </div>
+          </div>
+
+          <!-- Optional questions on the website form -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="perpetrator_name" class="block text-sm font-medium text-gray-700 mb-2">Perpetrator's Name</label>
+              <input id="perpetrator_name" v-model="form.perpetrator_name" type="text" maxlength="200"
+                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+            </div>
+            <template v-if="form.is_self_report !== true">
+              <div>
+                <label for="relationship_to_victim" class="block text-sm font-medium text-gray-700 mb-2">Reporter's Relationship to Victim</label>
+                <select id="relationship_to_victim" v-model="form.relationship_to_victim"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500">
+                  <option value="">Not selected</option>
+                  <option v-for="name in RELATIONSHIPS" :key="name" :value="name">{{ name }}</option>
+                </select>
+              </div>
+              <div>
+                <label for="reporter_age" class="block text-sm font-medium text-gray-700 mb-2">Reporter Age</label>
+                <input id="reporter_age" v-model.number="form.reporter_age" type="number" min="0" max="130"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
+              </div>
+              <div>
+                <label for="reporter_gender" class="block text-sm font-medium text-gray-700 mb-2">Reporter Gender</label>
+                <select id="reporter_gender" v-model="form.reporter_gender"
+                  class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500">
+                  <option value="">Not selected</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                  <option value="UNKNOWN">Unknown</option>
+                </select>
+              </div>
+            </template>
           </div>
 
           <!-- Safe to Contact -->
@@ -137,7 +211,7 @@
               <label for="reported_person_age" class="block text-sm font-medium text-gray-700 mb-2">
                 Person Age
               </label>
-              <input id="reported_person_age" v-model.number="form.reported_person_age" type="number"
+              <input id="reported_person_age" v-model.number="form.reported_person_age" type="number" min="0" max="130"
                 class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500" />
             </div>
             <div>
@@ -221,9 +295,10 @@
 </template>
 
 <script setup>
-  import { ref, reactive, onMounted } from 'vue'
+  import { ref, reactive, computed, onMounted } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { api } from '@/utils/api'
+  import { apiErrorMessage } from '@/utils/filters'
   import {
     ArrowLeftIcon,
     ExclamationTriangleIcon,
@@ -239,6 +314,13 @@
   const error = ref(null)
   const showSuccess = ref(false)
 
+  // The helpline's own names; keep in step with Report.Relationship.
+  const RELATIONSHIPS = [
+    'Mother', 'Father', 'Step Mother', 'Step Father', 'Sister', 'Brother', 'Grandmother', 'Grandfather',
+    'Aunt', 'Uncle', 'Daughter', 'Son', 'Wife', 'Husband', 'Other Family', 'Friend', 'Neighbor',
+    'Teacher', 'Health Worker', 'Police officer', 'LC', 'Other/Not related'
+  ]
+
   const form = reactive({
     status: '',
     notes: '',
@@ -253,7 +335,26 @@
     contact_name: '',
     contact_phone: '',
     contact_email: '',
-    location: ''
+    location: '',
+    victim_location: '',
+    incident_type: '',
+    alternative_contact: '',
+    perpetrator_name: '',
+    relationship_to_victim: '',
+    reporter_age: null,
+    reporter_gender: '',
+    assigned_to: null,
+    openchs_case_id: ''
+  })
+
+  const assignees = ref([])
+  // Keep the current assignee in the list even if they have since lost access
+  // (or the list failed to load), so saving doesn't quietly unassign the case.
+  const assigneeOptions = computed(() => {
+    const { assigned_to: id, assigned_to_name: name } = report.value
+    return id && !assignees.value.some(p => p.id === id)
+      ? [...assignees.value, { id, name }]
+      : assignees.value
   })
 
   async function fetchReport() {
@@ -283,6 +384,15 @@
       form.contact_phone = report.value.contact_phone || ''
       form.contact_email = report.value.contact_email || ''
       form.location = report.value.location || ''
+      form.victim_location = report.value.victim_location || ''
+      form.incident_type = report.value.incident_type || ''
+      form.alternative_contact = report.value.alternative_contact || ''
+      form.perpetrator_name = report.value.perpetrator_name || ''
+      form.relationship_to_victim = report.value.relationship_to_victim || ''
+      form.reporter_age = report.value.reporter_age
+      form.reporter_gender = report.value.reporter_gender || ''
+      form.assigned_to = report.value.assigned_to ?? null
+      form.openchs_case_id = report.value.openchs_case_id || ''
 
       // Map from new structure if legacy fields are empty
       if (form.affected_persons.length > 0) {
@@ -314,23 +424,28 @@
     try {
       // Sync back to new structure
       let persons = form.affected_persons ? JSON.parse(JSON.stringify(form.affected_persons)) : []
-      if (persons.length === 0) persons.push({})
+      // An emptied number box gives '' rather than null, which the server refuses.
+      const age = form.reported_person_age === '' ? null : form.reported_person_age
+      const gender = form.reported_person_gender || null
 
       // Update first person with form values
-      persons[0].age = form.reported_person_age
-      persons[0].gender = form.reported_person_gender
+      if (persons.length === 0 && (age !== null || gender)) persons.push({})
+      if (persons.length) {
+        persons[0].age = age
+        persons[0].gender = gender
+      }
 
       // Sync reporting_for
       let r_for = form.reporting_for
       if (form.is_self_report === true) r_for = 'SELF'
       else if (form.is_self_report === false && (!r_for || r_for === 'SELF')) r_for = 'ADULT_OTHER'
 
-      await api.reports.update(route.params.id, {
+      const changes = {
         status: form.status,
         notes: form.notes,
         is_self_report: form.is_self_report,
-        reported_person_age: form.reported_person_age,
-        reported_person_gender: form.reported_person_gender,
+        reported_person_age: age,
+        reported_person_gender: gender,
         affected_persons: persons,
         reporting_for: r_for,
         category: form.category,
@@ -339,8 +454,20 @@
         contact_phone: form.contact_phone,
         contact_email: form.contact_email,
         location: form.location,
-        safe_to_contact: form.safe_to_contact
-      })
+        safe_to_contact: form.safe_to_contact,
+        victim_location: form.victim_location,
+        incident_type: form.incident_type,
+        alternative_contact: form.alternative_contact,
+        perpetrator_name: form.perpetrator_name,
+        relationship_to_victim: form.relationship_to_victim,
+        reporter_age: form.reporter_age === '' ? null : form.reporter_age,
+        reporter_gender: form.reporter_gender,
+        openchs_case_id: form.openchs_case_id
+      }
+      // Only send the assignee when it changed: someone who has since lost
+      // access can stay on the case, but can't be newly assigned.
+      if (form.assigned_to !== (report.value.assigned_to ?? null)) changes.assigned_to = form.assigned_to
+      await api.reports.update(route.params.id, changes)
 
       showSuccess.value = true
       console.log('✅ Report updated successfully')
@@ -351,7 +478,8 @@
       }, 2000)
     } catch (err) {
       console.error('❌ Error updating report:', err)
-      error.value = err.response?.data?.detail || 'Failed to update report. Please try again.'
+      error.value = apiErrorMessage(err, 'Failed to update report. Please try again.')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } finally {
       saving.value = false
     }
@@ -375,6 +503,9 @@
 
   onMounted(() => {
     fetchReport()
+    api.reports.assignees()
+      .then(({ data }) => { assignees.value = data })
+      .catch(err => console.error('Could not load assignees:', err))
   })
 </script>
 

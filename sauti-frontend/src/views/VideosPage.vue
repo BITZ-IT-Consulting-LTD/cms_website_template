@@ -6,7 +6,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ siteContent.getContent('videos_page_title', 'Video Gallery') }}
+            {{ headingLead(siteContent.getContent('videos_page_title', 'Video Gallery'), siteContent.getContent('videos_page_title_highlight', 'Audio-Visuals')) }}
             <span class="text-accent-yellow">{{ siteContent.getContent('videos_page_title_highlight', 'Audio-Visuals') }}</span>
           </h1>
           <p class="hero-subtitle">
@@ -179,6 +179,7 @@
 </template>
 
 <script setup>
+  import { headingLead } from '@/utils/headings'
   import { ref, computed, onMounted } from 'vue'
   import { useVideosStore } from '@/store/videos'
   import { useSettingsStore } from '@/store/settings'

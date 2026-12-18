@@ -912,6 +912,7 @@
               <textarea v-model="categoryForm.description" rows="3"
                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
                 placeholder="Category description (optional)"></textarea>
+              <p v-if="categoryError" role="alert" class="mt-2 text-sm text-red-700">{{ categoryError }}</p>
             </div>
           </div>
 
@@ -919,8 +920,8 @@
             <button @click="closeCategoryModal" class="px-4 py-2 text-gray-700 hover:text-gray-900 focus:outline-none">
               Cancel
             </button>
-            <button @click="saveCategory" :disabled="!categoryForm.name" class="btn-primary">
-              {{ editingCategory ? 'Update' : 'Create' }}
+            <button @click="saveCategory" :disabled="!categoryForm.name.trim() || savingCategory" class="btn-primary">
+              {{ savingCategory ? 'Saving...' : editingCategory ? 'Update' : 'Create' }}
             </button>
           </div>
         </div>
@@ -963,6 +964,7 @@
     PhotoIcon
   } from '@heroicons/vue/24/outline'
   import { api } from '@/utils/api'
+  import { apiErrorMessage } from '@/utils/filters'
   import AuditHistory from '@/components/common/AuditHistory.vue'
   import ContentManager from '@/views/ContentManager.vue'
   import { useSettingsStore } from '@/stores/settings'
@@ -1000,6 +1002,8 @@
   const showCategoryModal = ref(false)
   const categoryModalType = ref('blog') // 'blog', 'video', 'resource', or 'faq'
   const editingCategory = ref(null)
+  const savingCategory = ref(false)
+  const categoryError = ref('')
   const categoryForm = reactive({
     name: '',
     description: ''
@@ -1311,6 +1315,7 @@
   function openCategoryModal(type) {
     categoryModalType.value = type
     editingCategory.value = null
+    categoryError.value = ''
     categoryForm.name = ''
     categoryForm.description = ''
     showCategoryModal.value = true
@@ -1319,6 +1324,7 @@
   function openEditCategoryModal(type, category) {
     categoryModalType.value = type
     editingCategory.value = category
+    categoryError.value = ''
     categoryForm.name = category.name
     categoryForm.description = category.description || ''
     showCategoryModal.value = true
@@ -1331,41 +1337,47 @@
     categoryForm.description = ''
   }
 
+  const categoryApis = {
+    blog: api.posts.categories,
+    video: api.videos.categories,
+    resource: api.resources.categories,
+    faq: api.faqs.categories
+  }
+
   async function saveCategory() {
+    if (savingCategory.value) return
+    const name = categoryForm.name.trim()
+    if (!name) return
+
+    savingCategory.value = true
+    categoryError.value = ''
     try {
-      const isEdit = !!editingCategory.value
+      const target = categoryApis[categoryModalType.value]
+      const data = { name, description: categoryForm.description.trim() }
+      if (editingCategory.value) await target.update(editingCategory.value.id, data)
+      else await target.create(data)
 
-      // Simulate API calls
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      // In a real app, you would call specific API endpoints
-      // For example:
-      // if (categoryModalType.value === 'blog') {
-      //   if (isEdit) await api.posts.updateCategory(editingCategory.value.id, categoryForm)
-      //   else await api.posts.createCategory(categoryForm)
-      // }
-
-      toast.success(`${getCategoryTypeName()} category ${isEdit ? 'updated' : 'created'} successfully`)
+      toast.success(`${getCategoryTypeName()} category ${editingCategory.value ? 'updated' : 'created'}`)
       closeCategoryModal()
-      fetchCategories() // Refresh list
+      await fetchCategories()
     } catch (error) {
       console.error('Failed to save category:', error)
-      toast.error('Failed to save category')
+      categoryError.value = apiErrorMessage(error, 'The category could not be saved.')
+    } finally {
+      savingCategory.value = false
     }
   }
 
   async function deleteCategory(type, category) {
-    if (!confirm(`Are you sure you want to delete "${category.name}"?`)) return
+    if (!confirm(`Delete "${category.name}"? Anything in this category is kept, but will have no category.`)) return
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      toast.success('Category deleted successfully')
-      fetchCategories()
+      await categoryApis[type].delete(category.id)
+      toast.success('Category deleted')
+      await fetchCategories()
     } catch (error) {
       console.error('Failed to delete category:', error)
-      toast.error('Failed to delete category')
+      toast.error(apiErrorMessage(error, 'The category could not be deleted.'))
     }
   }
 

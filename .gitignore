@@ -54,3 +54,6 @@ partners_response.json
 /UPDATE_ALL_PAGES.md
 /test_crud_apis.py
 /test_report_status_*.py
+
+# Live passwords for docker-compose.prod.yml
+docker/.env

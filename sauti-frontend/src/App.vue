@@ -6,7 +6,9 @@
 
 
     <!-- Mobile Emergency FAB (P1 Reachability) -->
-    <div class="fixed bottom-20 right-4 z-[70] lg:hidden">
+    <!-- Left off the report page: it covered the form's Send button, and the
+         page has its own Call 116 and chat buttons. -->
+    <div v-if="!onReportForm" class="fixed bottom-20 right-4 z-[70] lg:hidden">
       <a :href="`tel:${settingsStore.settings.hotline_number || '116'}`"
         class="flex flex-col items-center justify-center w-14 h-14 bg-emergency text-neutral-white rounded-full shadow-[0_0_30px_rgba(198,40,40,0.4)] animate-emergency-glow border-2 border-white/20 no-underline">
         <PhoneIcon class="w-6 h-6" stroke-width="2.5" />
@@ -24,12 +26,15 @@
 
     <AppFooter />
 
-    <FloatingChatBot />
+    <div :class="{ 'hidden lg:block': onReportForm }">
+      <FloatingChatBot />
+    </div>
   </div>
 </template>
 
 <script setup>
   import { onMounted } from 'vue'
+  import { useRoute } from 'vue-router'
   import AppHeader from '@/components/layout/AppHeader.vue'
   import AppFooter from '@/components/layout/AppFooter.vue'
   import FloatingChatBot from '@/components/giz/FloatingChatBot.vue'
@@ -39,6 +44,9 @@
   import '@/assets/giz-css/giz-scoped.css'
   import { useSettingsStore } from '@/store/settings'
   import { computed } from 'vue'
+
+  const route = useRoute()
+  const onReportForm = computed(() => route.path.replace(/\/$/, '') === '/report')
 
   const settingsStore = useSettingsStore()
   const orgProfile = computed(() => settingsStore.orgProfile)

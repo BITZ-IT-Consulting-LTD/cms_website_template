@@ -143,7 +143,7 @@
   // Read the contact email from the CMS (footer key) instead of hardcoding it,
   // so updating it in one place propagates everywhere.
   const siteContent = useSiteContent('footer')
-  const helpEmail = computed(() => siteContent.getContent('footer_email_address', 'info@sauti116.ug'))
+  const helpEmail = computed(() => siteContent.getContent('footer_email_address', 'sautichl@mglsd.go.ug'))
 
   // Read emergency contact details from the global settings store / CMS instead of
   // hardcoding them, following the same pattern used in AppHeader.vue and HomePage.vue.

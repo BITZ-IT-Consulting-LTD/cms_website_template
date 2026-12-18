@@ -6,7 +6,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ siteContent.getContent('contact_page_title', 'Get in') }} <span class="text-accent-yellow">{{ siteContent.getContent('contact_page_title_highlight', 'Touch') }}</span>
+            {{ headingLead(siteContent.getContent('contact_page_title', 'Get in'), siteContent.getContent('contact_page_title_highlight', 'Touch')) }} <span class="text-accent-yellow">{{ siteContent.getContent('contact_page_title_highlight', 'Touch') }}</span>
           </h1>
           <p class="hero-subtitle">
             {{ siteContent.getContent('contact_page_description', 'Have a question or need to report a concern? Choose the channel that works best for you.') }}
@@ -33,21 +33,22 @@
             <AppLoader />
           </div>
           <div v-else class="space-y-3 lg:space-y-4">
-            <template v-for="contact in nonEmergencyContacts" :key="contact.id">
+            <template v-for="contact in channels" :key="contact.id">
                <a :href="getLink(contact)"
                   :target="isExternalHttpLink(getLink(contact)) ? '_blank' : '_self'"
                   :rel="isExternalHttpLink(getLink(contact)) ? 'noopener noreferrer' : null"
                   class="block bg-neutral-offwhite rounded-lg lg:rounded-xl p-3.5 md:p-4 lg:p-5 transition-colors hover:bg-neutral-offwhite/80 group">
                   <div class="flex items-center gap-3 lg:gap-4">
                     <div class="w-9 h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-lg lg:rounded-xl bg-white flex items-center justify-center shrink-0"
-                      :class="isSocialContact(contact) ? '' : 'text-primary'">
-                      <BrandIcon v-if="isSocialContact(contact)" :name="brandName(contact)" class="w-4 h-4 lg:w-5 lg:h-5" />
+                      :class="brandOf(contact) ? '' : 'text-primary'">
+                      <BrandIcon v-if="brandOf(contact)" :name="brandOf(contact)" class="w-4 h-4 lg:w-5 lg:h-5" />
                       <component v-else :is="getIcon(contact)" class="w-4 h-4 lg:w-5 lg:h-5" />
                     </div>
                     <div class="min-w-0">
                       <h3 class="text-sm md:text-base lg:text-lg font-bold text-secondary mb-0.5">{{ contact.name }}</h3>
                       <p class="text-xs md:text-sm text-black/60 font-semibold leading-snug mb-1">
-                        {{ contact.description || 'Verified official support channel.' }}
+                        <span class="block text-sm md:text-base font-bold text-neutral-black break-words">{{ displayValue(contact) }}</span>
+                        <span v-if="contact.description">{{ contact.description }}</span>
                       </p>
                       <div class="flex items-center gap-2 text-primary font-bold text-[10px] md:text-xs uppercase tracking-wider">
                         <span>{{ getActionLabel(contact) }}</span>
@@ -69,7 +70,7 @@
             </template>
 
             <!-- Default Fallback if no contacts -->
-            <div v-if="nonEmergencyContacts.length === 0" class="bg-neutral-offwhite rounded-lg lg:rounded-xl p-3.5 md:p-4 lg:p-5">
+            <div v-if="channels.length === 0" class="bg-neutral-offwhite rounded-lg lg:rounded-xl p-3.5 md:p-4 lg:p-5">
                 <div class="flex items-center gap-3 lg:gap-4">
                    <div class="w-9 h-9 md:w-10 md:h-10 lg:w-11 lg:h-11 rounded-lg lg:rounded-xl bg-white text-primary flex items-center justify-center shrink-0">
                       <Mail class="w-4 h-4 lg:w-5 lg:h-5" />
@@ -79,7 +80,7 @@
                        <p class="text-xs md:text-sm text-black/60 font-semibold leading-snug mb-1">
                         {{ siteContent.getContent('contact_fallback_email_description', 'For general inquiries and information.') }}
                       </p>
-                      <a :href="`mailto:${siteContent.getContent('contact_fallback_email_address', 'info@sauti116.ug')}`" class="flex items-center gap-2 text-primary font-bold text-[10px] md:text-xs uppercase tracking-wider">
+                      <a :href="`mailto:${siteContent.getContent('contact_fallback_email_address', 'sautichl@mglsd.go.ug')}`" class="flex items-center gap-2 text-primary font-bold text-[10px] md:text-xs uppercase tracking-wider">
                         <span>{{ siteContent.getContent('contact_action_send_email', 'Send Email') }}</span>
                         <ArrowRight class="w-3 h-3 md:w-3.5 md:h-3.5" />
                       </a>
@@ -97,6 +98,20 @@
             <div class="mb-5 md:mb-6 lg:mb-8">
               <h3 class="text-lg md:text-xl lg:text-2xl font-bold text-secondary mb-1 md:mb-2">{{ siteContent.getContent('contact_form_title', 'Send a Message') }}</h3>
               <p class="text-xs md:text-sm text-black/60 font-semibold">{{ siteContent.getContent('contact_form_subtitle', 'We typically respond within 24 hours.') }}</p>
+            </div>
+
+            <!-- Requests for help must reach the case team, not the general inbox -->
+            <div v-if="!feedbackSubmitted" class="mb-6 rounded-xl border border-emergency/30 bg-emergency/5 p-4">
+              <p class="text-sm md:text-base font-bold text-neutral-black mb-1">{{ siteContent.getContent('contact_help_notice_title', 'Do you or someone else need help?') }}</p>
+              <p class="text-xs md:text-sm font-semibold text-black/70 mb-3">{{ siteContent.getContent('contact_help_notice_text', 'Please do not use this form. Call 116 free at any time, or report a case so our team can act on it right away.') }}</p>
+              <div class="flex flex-wrap gap-2">
+                <a :href="telHref(settingsStore.settings.hotline_number || '116')" class="inline-flex items-center gap-2 rounded-full bg-emergency px-4 py-2 text-sm font-bold text-white hover:brightness-95">
+                  <Phone class="w-4 h-4" /> Call {{ settingsStore.settings.hotline_number || '116' }}
+                </a>
+                <router-link to="/report" class="inline-flex items-center rounded-full bg-secondary px-4 py-2 text-sm font-bold text-white hover:brightness-110">
+                  {{ siteContent.getContent('contact_help_notice_button', 'Report a case') }}
+                </router-link>
+              </div>
             </div>
 
             <form v-if="!feedbackSubmitted" @submit.prevent="submitFeedback" class="space-y-4 md:space-y-6">
@@ -117,6 +132,8 @@
                 <textarea v-model="feedbackForm.message" id="message" required :placeholder="siteContent.getContent('contact_form_message_placeholder', 'Type your message here...')"
                   class="w-full h-32 md:h-40 bg-neutral-offwhite border-none rounded-[1.5rem] py-3 md:py-4 px-4 md:px-6 text-sm md:text-base font-bold text-secondary placeholder:text-black/20 focus:ring-0 focus:bg-neutral-offwhite/80 transition-all resize-none"></textarea>
               </div>
+
+              <p v-if="feedbackError" role="alert" class="rounded-xl bg-emergency/10 px-4 py-3 text-sm font-bold text-emergency">{{ feedbackError }}</p>
 
               <div class="pt-2 md:pt-4">
                  <button :disabled="feedbackSubmitting" type="submit"
@@ -152,11 +169,14 @@
 </template>
 
 <script setup>
+  import { headingLead } from '@/utils/headings'
   import { computed, onMounted, ref, reactive } from 'vue'
   import { useSettingsStore } from '@/store/settings'
   import { useSiteContent } from '@/composables/useSiteContent'
   import { api } from '@/utils/axios'
   import { toWaMeNumber } from '@/utils/phone'
+  import { isSmsContact, readableLink, smsHref, telHref } from '@/utils/contacts'
+  import { useSocialLinks } from '@/composables/useSocialLinks'
   import AppLoader from '@/components/common/AppLoader.vue'
   import BaseCTA from '@/components/common/BaseCTA.vue'
   import BrandIcon from '@/components/common/BrandIcon.vue'
@@ -185,14 +205,12 @@
   const feedbackSubmitted = ref(false)
   const feedbackError = ref('')
 
-  const nonEmergencyContacts = computed(() => contacts.value.filter(c => c.type !== 'phone' && c.icon !== 'phone'))
-
-  // Social brand channels get their official brand mark + colour (via BrandIcon)
-  // instead of the generic monochrome house icon. Everything not in this map
-  // (Call, Email, SMS, Location, Portal, ...) keeps the house-style icon below.
-  const SOCIAL_BRAND_MAP = {
+  // CMS icon name -> brand. These get the official brand mark (BrandIcon); Call,
+  // Email, SMS, Location and Portal keep the house-style icon below.
+  const BRANDS = {
     facebook: 'facebook',
-    twitter: 'twitter',
+    twitter: 'x',
+    x: 'x',
     instagram: 'instagram',
     youtube: 'youtube',
     video: 'tiktok',       // TikTok has historically been seeded with icon='video'
@@ -200,9 +218,38 @@
     whatsapp: 'whatsapp',
     linkedin: 'linkedin',
   }
+  const brandOf = (contact) => BRANDS[contact.icon]
 
-  const isSocialContact = (contact) => !!SOCIAL_BRAND_MAP[contact.icon]
-  const brandName = (contact) => SOCIAL_BRAND_MAP[contact.icon]
+  const { socialLinks, whatsappNumber, whatsappUrl } = useSocialLinks()
+
+  // The channels from the CMS, with three guarantees: each platform appears
+  // once (Twitter and X are the same), social links are the official ones used
+  // across the site, and WhatsApp is always listed.
+  const channels = computed(() => {
+    const seen = new Set()
+    const list = []
+    for (const contact of contacts.value) {
+      const brand = brandOf(contact)
+      if (brand) {
+        if (seen.has(brand)) continue
+        seen.add(brand)
+      }
+      if (brand && socialLinks.value[brand]) {
+        const name = /^twitter$/i.test(contact.name) ? 'X (Twitter)' : contact.name
+        list.push({ ...contact, name, value: socialLinks.value[brand] })
+      } else {
+        list.push(contact)
+      }
+    }
+    if (contacts.value.length && !seen.has('whatsapp')) {
+      const afterPhones = list.map(c => c.type).lastIndexOf('phone') + 1
+      list.splice(afterPhones, 0, {
+        id: 'whatsapp', name: 'WhatsApp', type: 'phone', icon: 'whatsapp', value: whatsappNumber.value,
+        url: whatsappUrl.value, description: 'Chat with us on WhatsApp',
+      })
+    }
+    return list
+  })
 
   const getIcon = (contact) => {
     if (contact.type === 'email' || contact.icon === 'envelope') return Mail
@@ -215,18 +262,23 @@
   }
 
   const getLinkForValue = (contact, value) => {
+    if (isSmsContact(contact)) return smsHref(value) || null
     if (contact.type === 'email') return `mailto:${value}`
     if (contact.type === 'location') return `https://maps.google.com/?q=${encodeURIComponent(value)}`
     if (contact.type === 'phone') {
       // Seeded/CMS values are often Uganda LOCAL format (e.g. '0743889999'),
       // which wa.me rejects — normalise to international format first.
       if (contact.icon === 'whatsapp') return `https://wa.me/${toWaMeNumber(value)}`
-      return `tel:${value}`
+      return telHref(value)
     }
-    return value
+    return /^https?:\/\//i.test(value) ? value : null
   }
 
-  const getLink = (contact) => getLinkForValue(contact, contact.value)
+  const getLink = (contact) => contact.url || getLinkForValue(contact, contact.value)
+
+  // What visitors see on the card: the number, address or account itself.
+  const displayValue = (contact) =>
+    /^https?:\/\//i.test(contact.value) ? readableLink(contact.value) : contact.value
 
   // Only http(s) links are external — mailto:/tel: links must keep opening in the same tab.
   const isExternalHttpLink = (link) => typeof link === 'string' && /^https?:\/\//i.test(link)
@@ -234,15 +286,15 @@
   const getActionLabel = (contact) => {
      if (contact.type === 'email') return 'Email Us'
      if (contact.type === 'location') return 'Get Directions'
+     if (isSmsContact(contact)) return 'Send SMS'
      if (contact.type === 'phone') {
        if (contact.icon === 'whatsapp') return 'Chat on WhatsApp'
        return 'Call Now'
      }
      if (contact.icon === 'globe') return 'Open Portal'
-     if (contact.icon === 'message-square' || contact.icon === 'sms') return 'Send SMS'
      if (contact.icon === 'video') return 'Visit TikTok'
      if (contact.icon === 'facebook') return 'Visit Facebook'
-     if (contact.icon === 'twitter') return 'Visit X (Twitter)'
+     if (contact.icon === 'twitter') return 'Visit X'
      if (contact.icon === 'instagram') return 'Visit Instagram'
      if (contact.icon === 'youtube') return 'Visit YouTube'
      return 'Visit Link'
@@ -262,7 +314,7 @@
         { id: 4, name: 'Online Reporting', type: 'social', icon: 'globe', value: 'https://sauti.mglsd.go.ug', description: 'Report cases online through our portal' },
         { id: 5, name: 'SMS', type: 'other', icon: 'message-square', value: 'Hello to 116', description: 'Send SMS to 116 and follow chatbot prompts' },
         { id: 6, name: 'Facebook', type: 'social', icon: 'facebook', value: 'https://www.facebook.com/share/14W6eurox1o/', description: 'Follow us on Facebook' },
-        { id: 7, name: 'Twitter', type: 'social', icon: 'twitter', value: 'https://x.com/sauti116?s=21', description: 'Follow us on X (Twitter)' },
+        { id: 7, name: 'X', type: 'social', icon: 'twitter', value: 'https://x.com/sauti116?s=21', description: 'Follow us on X (Twitter)' },
         { id: 8, name: 'TikTok', type: 'social', icon: 'video', value: 'https://www.tiktok.com/@sauti116helplineuganda?_r=1&_t=ZS-952NtlMMSIs', description: 'Follow us on TikTok' },
         { id: 9, name: 'Instagram', type: 'social', icon: 'instagram', value: 'https://www.instagram.com/sauti116helpline?igsh=MTdyNjgwOG42ZjB2dA%3D%3D&utm_source=qr', description: 'Follow us on Instagram' },
         { id: 10, name: 'YouTube', type: 'social', icon: 'youtube', value: 'https://www.youtube.com/@Sauti116HelplineUganda', description: 'Follow us on YouTube' },
@@ -276,15 +328,14 @@
   const submitFeedback = async () => {
     if (!feedbackForm.message.trim()) return
     feedbackSubmitting.value = true
+    feedbackError.value = ''
     try {
       await api.post('/contact/feedback/', feedbackForm)
       feedbackSubmitted.value = true
     } catch (err) {
-      feedbackError.value = 'Failed to deliver message.'
-      // For demo purposes, we can simulate success if API fails/is mocked
-      if (import.meta.env.DEV) {
-          setTimeout(() => { feedbackSubmitted.value = true }, 1000)
-      }
+      console.error('Message not sent:', err)
+      // Someone may be asking for help here, so never leave them thinking it arrived.
+      feedbackError.value = 'Your message was not sent. Please try again, or call 116 free if you need help now.'
     } finally {
       feedbackSubmitting.value = false
     }
@@ -298,9 +349,9 @@
   }
 
   onMounted(async () => {
-    await siteContent.fetchContent()
-    await settingsStore.fetchGlobalSettings()
     fetchContacts()
+    siteContent.fetchContent()
+    settingsStore.fetchGlobalSettings()
   })
 </script>
 

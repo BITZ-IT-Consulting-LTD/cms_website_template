@@ -3,7 +3,7 @@
         <!-- Page Header -->
         <PageHeader title="General Feedback"
             description="View and manage messages submitted via the website contact form."
-            action-label="Download All (CSV)" :action-icon="ArrowDownTrayIcon" @action="showExportPanel = !showExportPanel" />
+            action-label="Download All (CSV)" :action-icon="ArrowDownTrayIcon" @action="toggleExportPanel" />
 
         <!-- CSV Export: optional date range, defaults to everything when left blank -->
         <div v-if="showExportPanel" class="-mt-2 mb-6 bg-white border border-gray-200 rounded-2xl shadow-sm p-4 flex flex-wrap items-end gap-4">
@@ -30,13 +30,14 @@
 
         <!-- Stats -->
         <StatsGrid>
+            <StatCard label="May Need Help" :value="stats.urgent" :icon="ExclamationTriangleIcon" color="red" />
             <StatCard label="Total Messages" :value="stats.total" :icon="ChatBubbleLeftRightIcon" color="blue" />
             <StatCard label="Pending Review" :value="stats.pending" :icon="ClockIcon" color="amber" />
             <StatCard label="Reviewed" :value="stats.processed" :icon="CheckCircleIcon" color="green" />
         </StatsGrid>
 
         <!-- Status Filter -->
-        <div class="flex flex-wrap gap-2 mb-8">
+        <div class="flex flex-wrap items-center gap-2 mb-4">
             <button v-for="tab in statusTabs" :key="tab.key" @click="statusFilter = tab.key"
                 class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all border"
                 :class="statusFilter === tab.key
@@ -50,6 +51,34 @@
             </button>
         </div>
 
+        <!-- Date and text filters -->
+        <div class="flex flex-wrap items-center gap-3 mb-8">
+            <input v-model="searchQuery" type="search" placeholder="Search name, email or message..."
+                aria-label="Search messages"
+                class="flex-1 min-w-[14rem] px-4 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-900" />
+            <label for="feedback-from" class="text-sm text-gray-600">Received from</label>
+            <input id="feedback-from" v-model="filterDateFrom" type="date" :max="filterDateTo || undefined"
+                class="px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900" />
+            <label for="feedback-to" class="text-sm text-gray-600">to</label>
+            <input id="feedback-to" v-model="filterDateTo" type="date" :min="filterDateFrom || undefined"
+                class="px-3 py-2 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900" />
+            <button v-if="hasFilters" type="button" @click="clearFilters"
+                class="px-3 py-2 text-sm font-medium text-red-600 hover:text-red-800">
+                Clear
+            </button>
+        </div>
+
+        <!-- Possible requests for help -->
+        <div v-if="stats.urgent" class="mb-8 bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-wrap items-center gap-3" role="status">
+            <ExclamationTriangleIcon class="h-6 w-6 text-red-600 shrink-0" />
+            <p class="flex-1 min-w-[16rem] text-sm text-red-900">
+                <strong>{{ stats.urgent }} {{ stats.urgent === 1 ? 'message looks' : 'messages look' }} like a request for help.</strong>
+                Please read {{ stats.urgent === 1 ? 'it' : 'them' }} first. This check only looks for certain words, so it can miss one: read every message.
+            </p>
+            <button v-if="statusFilter !== 'urgent'" type="button" @click="statusFilter = 'urgent'"
+                class="px-4 py-2 bg-red-600 text-white text-xs font-black rounded-xl hover:bg-red-700">Show</button>
+        </div>
+
         <!-- Loading State -->
         <LoadingState v-if="loading" message="Loading messages..." />
 
@@ -57,6 +86,10 @@
         <EmptyState v-else-if="messages.length === 0" title="No Messages Found"
             message="When users submit feedback on the contact page, they will appear here."
             :icon="ChatBubbleLeftRightIcon" />
+
+        <p v-else-if="filteredMessages.length === 0" class="text-center text-sm text-gray-500 py-12">
+            No messages match these filters.
+        </p>
 
         <!-- Messages List: grouped when "All" is selected, flat single list otherwise -->
         <div v-else class="space-y-10">
@@ -69,17 +102,26 @@
                 <div v-else class="space-y-4">
                     <div v-for="msg in group.items" :key="msg.id"
                         class="bg-white rounded-3xl shadow-sm border overflow-hidden group hover:shadow-lg transition-all duration-300"
-                        :class="msg.is_archived ? 'border-gray-200 bg-gray-50/40' : (msg.is_processed ? 'border-green-100 bg-green-50/20' : 'border-gray-100')">
+                        :class="msg.needs_urgent_attention ? 'border-red-300 bg-red-50/40' : msg.is_archived ? 'border-gray-200 bg-gray-50/40' : (msg.is_processed ? 'border-green-100 bg-green-50/20' : 'border-gray-100')">
                         <div class="p-6 flex flex-col md:flex-row gap-6">
-                            <div class="flex-1">
-                                <div class="flex items-center gap-3 mb-2">
-                                    <h3 class="text-lg font-bold text-gray-900">{{ msg.name || 'Anonymous User' }}</h3>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-3 mb-2">
+                                    <h3 class="text-lg font-bold text-gray-900">
+                                        <button type="button" class="text-left hover:underline" @click="openMessage(msg)">{{ msg.name || 'Anonymous User' }}</button>
+                                    </h3>
+                                    <span v-if="msg.needs_urgent_attention" class="text-xs font-bold px-2.5 py-1 rounded-full bg-red-600 text-white">May need help</span>
+                                    <router-link v-if="msg.report" :to="`/reports/${msg.report}`"
+                                        class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 hover:underline">
+                                        Case {{ msg.report_reference }}
+                                    </router-link>
                                     <span v-if="msg.email" class="text-sm text-blue-600 font-medium">{{ msg.email }}</span>
                                     <span class="text-xs text-gray-400 font-bold ml-auto">{{ formatDate(msg.submitted_at) }}</span>
                                 </div>
-                                <p class="text-gray-700 leading-relaxed bg-gray-50/50 p-4 rounded-2xl border border-gray-100 italic">
-                                    "{{ msg.message }}"
-                                </p>
+                                <p class="text-gray-700 leading-relaxed bg-gray-50/50 p-4 rounded-2xl border border-gray-100 cursor-pointer hover:border-gray-300 whitespace-pre-line break-words line-clamp-4"
+                                    @click="openMessage(msg)">{{ msg.message }}</p>
+                                <button type="button" class="mt-2 text-xs font-bold text-blue-600 hover:underline" @click="openMessage(msg)">
+                                    Open message
+                                </button>
                                 <p v-if="msg.is_processed && msg.reviewed_by_name" class="mt-2 text-xs text-green-700 font-semibold">
                                     Reviewed by {{ msg.reviewed_by_name }}<span v-if="msg.reviewed_at"> · {{ formatDate(msg.reviewed_at) }}</span>
                                 </p>
@@ -95,7 +137,11 @@
                                         :class="msg.is_processed ? 'bg-green-500' : 'bg-amber-500 animate-pulse'"></span>
                                     {{ msg.is_processed ? 'Reviewed' : 'Pending' }}
                                 </span>
-                                <div class="flex gap-2">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <button v-if="canCreateCases && !msg.report && !msg.is_archived" @click="openMessage(msg, true)"
+                                        class="px-4 py-2 bg-red-600 text-white text-xs font-black rounded-xl hover:bg-red-700 transition-all">
+                                        Create Case
+                                    </button>
                                     <button @click="downloadOne(msg.id)"
                                         class="p-2 bg-blue-50 hover:bg-blue-100 rounded-xl text-blue-500 hover:text-blue-700 transition-all border border-transparent hover:border-blue-200"
                                         title="Download PDF">
@@ -127,21 +173,94 @@
                 </div>
             </section>
         </div>
+
+        <!-- Full message, and the form that turns it into a case -->
+        <FormModal :is-open="!!selected" :title="creatingCase ? 'Create a case from this message' : 'Message'"
+            :submit-label="modalSubmitLabel" :cancel-label="creatingCase ? 'Cancel' : 'Close'"
+            :loading="savingCase" loading-label="Saving..." :submit-disabled="creatingCase && !caseForm.category"
+            @close="closeMessage" @submit="submitModal">
+            <div v-if="selected" class="space-y-5">
+                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <dt class="text-gray-500">From</dt>
+                        <dd class="font-medium text-gray-900">{{ selected.name || 'Anonymous User' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500">Email</dt>
+                        <dd class="font-medium break-all">
+                            <a v-if="selected.email" :href="`mailto:${selected.email}`" class="text-blue-600 hover:underline">{{ selected.email }}</a>
+                            <span v-else class="text-gray-400 italic">Not provided</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500">Received</dt>
+                        <dd class="font-medium text-gray-900">{{ formatDate(selected.submitted_at) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-gray-500">Case</dt>
+                        <dd class="font-medium">
+                            <router-link v-if="selected.report" :to="`/reports/${selected.report}`" class="text-blue-600 hover:underline">{{ selected.report_reference }}</router-link>
+                            <span v-else class="text-gray-400 italic">No case created</span>
+                        </dd>
+                    </div>
+                </dl>
+
+                <p class="text-gray-800 leading-relaxed whitespace-pre-line break-words bg-gray-50 border border-gray-200 rounded-xl p-4">{{ selected.message }}</p>
+
+                <form v-if="creatingCase" class="space-y-4 border-t border-gray-200 pt-5" @submit.prevent="submitModal">
+                    <p class="text-sm text-gray-600">
+                        The message becomes the case description, and the name and email are copied over. The case appears in
+                        Reports &amp; Cases as Pending Review, and this message is marked as reviewed.
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="case-category" class="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                            <select id="case-category" v-model="caseForm.category" required :class="inputClass">
+                                <option value="" disabled>Choose one</option>
+                                <option v-for="(label, value) in REPORT_CATEGORIES" :key="value" :value="value">{{ label }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="case-for" class="block text-sm font-medium text-gray-700 mb-1">Reporting for</label>
+                            <select id="case-for" v-model="caseForm.reporting_for" :class="inputClass">
+                                <option v-for="(label, value) in REPORTING_FOR" :key="value" :value="value">{{ label }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="case-phone" class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                            <input id="case-phone" v-model.trim="caseForm.contact_phone" type="tel" maxlength="20" :class="inputClass" />
+                        </div>
+                        <div>
+                            <label for="case-location" class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                            <input id="case-location" v-model.trim="caseForm.location" type="text" maxlength="200" :class="inputClass" />
+                        </div>
+                    </div>
+                    <div>
+                        <label for="case-notes" class="block text-sm font-medium text-gray-700 mb-1">Internal notes</label>
+                        <textarea id="case-notes" v-model.trim="caseForm.notes" rows="3" :class="inputClass"></textarea>
+                    </div>
+                    <p v-if="caseError" role="alert" class="text-sm text-red-700 bg-red-50 rounded-lg p-3">{{ caseError }}</p>
+                </form>
+            </div>
+        </FormModal>
     </div>
 </template>
 
 <script setup>
-    import { ref, computed, onMounted, watch } from 'vue';
+    import { ref, reactive, computed, onMounted, watch } from 'vue';
     import { useRouter, useRoute } from 'vue-router';
     import { api, downloadBlobResponse } from '@/utils/api';
     import { useToast } from 'vue-toastification';
-    import { PageHeader, StatsGrid, StatCard, LoadingState, EmptyState } from '@/components/admin';
+    import { PageHeader, StatsGrid, StatCard, LoadingState, EmptyState, FormModal } from '@/components/admin';
+    import { useAuthStore } from '@/stores/auth';
+    import { apiErrorMessage, inDateRange, searchText } from '@/utils/filters';
+    import { REPORT_CATEGORIES, REPORTING_FOR } from '@/utils/reportLabels';
     import {
         ChatBubbleLeftRightIcon,
         ClockIcon,
         CheckCircleIcon,
         ArchiveBoxIcon,
-        EnvelopeIcon,
+        ExclamationTriangleIcon,
         ArrowDownTrayIcon
     } from '@heroicons/vue/24/outline';
 
@@ -154,7 +273,17 @@
     const exportDateFrom = ref('');
     const exportDateTo = ref('');
 
-    const VALID_STATUSES = ['all', 'pending', 'reviewed', 'archived'];
+    const searchQuery = ref('');
+    const filterDateFrom = ref('');
+    const filterDateTo = ref('');
+    const hasFilters = computed(() => !!(searchQuery.value || filterDateFrom.value || filterDateTo.value));
+    const clearFilters = () => {
+        searchQuery.value = '';
+        filterDateFrom.value = '';
+        filterDateTo.value = '';
+    };
+
+    const VALID_STATUSES = ['all', 'urgent', 'pending', 'reviewed', 'archived'];
     const statusFilter = ref(VALID_STATUSES.includes(route.query.status) ? route.query.status : 'all');
 
     // Keep the selection in the URL so a refresh (or navigating away and back)
@@ -166,18 +295,28 @@
     const stats = computed(() => {
         const active = messages.value.filter(m => !m.is_archived);
         return {
+            urgent: messages.value.filter(m => m.needs_urgent_attention).length,
             total: messages.value.length,
             pending: active.filter(m => !m.is_processed).length,
             processed: active.filter(m => m.is_processed).length,
         };
     });
 
-    const pendingMessages = computed(() => messages.value.filter(m => !m.is_processed && !m.is_archived));
-    const reviewedMessages = computed(() => messages.value.filter(m => m.is_processed && !m.is_archived));
-    const archivedMessages = computed(() => messages.value.filter(m => m.is_archived));
+    const filteredMessages = computed(() => {
+        const search = searchQuery.value.trim().toLowerCase();
+        return messages.value.filter(m =>
+            inDateRange(m.submitted_at, filterDateFrom.value, filterDateTo.value) &&
+            (!search || searchText(m.name, m.email, m.message, m.report_reference).includes(search))
+        );
+    });
+    const urgentMessages = computed(() => filteredMessages.value.filter(m => m.needs_urgent_attention));
+    const pendingMessages = computed(() => filteredMessages.value.filter(m => !m.is_processed && !m.is_archived));
+    const reviewedMessages = computed(() => filteredMessages.value.filter(m => m.is_processed && !m.is_archived));
+    const archivedMessages = computed(() => filteredMessages.value.filter(m => m.is_archived));
 
     const statusTabs = computed(() => [
-        { key: 'all', label: 'All', count: messages.value.length },
+        { key: 'all', label: 'All', count: filteredMessages.value.length },
+        { key: 'urgent', label: 'May need help', count: urgentMessages.value.length },
         { key: 'pending', label: 'Pending', count: pendingMessages.value.length },
         { key: 'reviewed', label: 'Reviewed', count: reviewedMessages.value.length },
         { key: 'archived', label: 'Archived', count: archivedMessages.value.length },
@@ -217,6 +356,9 @@
         if (statusFilter.value === 'all') {
             return groups.value.map(g => ({ ...g, showHeading: true }));
         }
+        if (statusFilter.value === 'urgent') {
+            return [{ key: 'urgent', showHeading: false, items: urgentMessages.value, emptyText: 'No unread message looks like a request for help. The check only looks for certain words, so please still read every message.' }];
+        }
         const match = groups.value.find(g => g.key === statusFilter.value);
         return match ? [{ ...match, showHeading: false, emptyText: 'No messages in this status.' }] : [];
     });
@@ -231,6 +373,63 @@
             toast.error('Failed to load feedback messages');
         } finally {
             loading.value = false;
+        }
+    };
+
+    // ---- Message dialog and "create case" ----
+    const authStore = useAuthStore();
+    const canCreateCases = computed(() => authStore.hasPermission('manage_reports'));
+    const inputClass = 'w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-900';
+
+    const selected = ref(null);
+    const creatingCase = ref(false);
+    const savingCase = ref(false);
+    const caseError = ref('');
+    const caseForm = reactive({});
+
+    const modalSubmitLabel = computed(() => {
+        if (creatingCase.value) return 'Create Case';
+        if (selected.value?.report) return 'Open Case';
+        if (canCreateCases.value) return 'Create Case from Message';
+        return selected.value?.is_processed ? 'Mark Unreviewed' : 'Mark Reviewed';
+    });
+
+    const openMessage = (msg, startCase = false) => {
+        selected.value = msg;
+        creatingCase.value = startCase;
+        caseError.value = '';
+        Object.assign(caseForm, { category: '', reporting_for: 'UNSPECIFIED', contact_phone: '', location: '', notes: '' });
+    };
+
+    const closeMessage = () => {
+        selected.value = null;
+        creatingCase.value = false;
+    };
+
+    const submitModal = async () => {
+        const msg = selected.value;
+        if (!creatingCase.value) {
+            if (msg.report) return router.push(`/reports/${msg.report}`);
+            if (canCreateCases.value) {
+                creatingCase.value = true;
+                return;
+            }
+            await setProcessed(msg.id, !msg.is_processed);
+            return closeMessage();
+        }
+
+        savingCase.value = true;
+        caseError.value = '';
+        try {
+            const { data } = await api.feedback.convert(msg.id, { ...caseForm });
+            toast.success(`Case ${data.report_reference} created`);
+            closeMessage();
+            await fetchMessages();
+        } catch (error) {
+            console.error('Error creating case from feedback:', error);
+            caseError.value = apiErrorMessage(error, 'The case could not be created. Please try again.');
+        } finally {
+            savingCase.value = false;
         }
     };
 
@@ -266,9 +465,20 @@
         }
     };
 
+    // The download starts from the dates the list is filtered by.
+    const toggleExportPanel = () => {
+        showExportPanel.value = !showExportPanel.value;
+        if (showExportPanel.value) {
+            exportDateFrom.value = filterDateFrom.value;
+            exportDateTo.value = filterDateTo.value;
+        }
+    };
+
     const downloadAllCsv = async () => {
         try {
-            const params = { status: statusFilter.value };
+            // The server has no "may need help" filter, so that tab downloads everything.
+            const exportStatus = statusFilter.value === 'urgent' ? 'all' : statusFilter.value;
+            const params = { status: exportStatus };
             if (exportDateFrom.value) params.date_from = exportDateFrom.value;
             if (exportDateTo.value) params.date_to = exportDateTo.value;
 
@@ -278,10 +488,10 @@
             if (exportDateFrom.value || exportDateTo.value) {
                 const from = exportDateFrom.value || 'start';
                 const to = exportDateTo.value || 'present';
-                fallbackName = `general-feedback-${statusFilter.value}-${from}_to_${to}.csv`;
+                fallbackName = `general-feedback-${exportStatus}-${from}_to_${to}.csv`;
             } else {
                 const today = new Date().toISOString().split('T')[0];
-                fallbackName = `general-feedback-${statusFilter.value}-${today}.csv`;
+                fallbackName = `general-feedback-${exportStatus}-${today}.csv`;
             }
             downloadBlobResponse(response, fallbackName);
         } catch (error) {

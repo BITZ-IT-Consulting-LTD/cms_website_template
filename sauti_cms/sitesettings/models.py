@@ -103,7 +103,8 @@ class GlobalSettings(models.Model):
     # Social Media & External Links
     social_facebook = models.URLField(max_length=255, blank=True)
     social_twitter = models.URLField(max_length=255, blank=True)
-    social_whatsapp = models.URLField(max_length=255, blank=True)
+    # A phone number, which is what the CMS asks for (a wa.me link also works).
+    social_whatsapp = models.CharField(max_length=255, blank=True)
     social_instagram = models.URLField(max_length=255, blank=True)
     social_linkedin = models.URLField(max_length=255, blank=True)
     social_youtube = models.URLField(max_length=255, blank=True)

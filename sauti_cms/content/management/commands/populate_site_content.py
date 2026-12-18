@@ -67,10 +67,10 @@ class Command(BaseCommand):
         contacts_data = [
             {'name': 'Emergency Hotline', 'value': '116', 'type': 'phone', 'icon': 'phone', 'order': 1},
             {'name': 'WhatsApp', 'value': '+256 743 889 999', 'type': 'phone', 'icon': 'whatsapp', 'order': 2},
-            {'name': 'Email', 'value': 'info@sauti.mglsd.go.ug', 'type': 'email', 'icon': 'envelope', 'order': 3},
+            {'name': 'Email', 'value': 'sautichl@mglsd.go.ug', 'type': 'email', 'icon': 'envelope', 'order': 3},
             {'name': 'Office Location', 'value': 'Ministry of Gender, Labour & Social Development, Kampala, Uganda', 'type': 'location', 'icon': 'location-marker', 'order': 4},
-            {'name': 'Facebook', 'value': 'https://www.facebook.com/sauti116uganda', 'type': 'social', 'icon': 'facebook', 'order': 5},
-            {'name': 'Twitter', 'value': 'https://twitter.com/sauti116', 'type': 'social', 'icon': 'twitter', 'order': 6},
+            {'name': 'Facebook', 'value': 'https://www.facebook.com/share/14W6eurox1o/', 'type': 'social', 'icon': 'facebook', 'order': 5},
+            {'name': 'Twitter', 'value': 'https://x.com/sauti116?s=21', 'type': 'social', 'icon': 'twitter', 'order': 6},
         ]
 
         for i, contact_data in enumerate(contacts_data):
@@ -101,7 +101,7 @@ class Command(BaseCommand):
             'home_hero_image_alt': { 'key': 'home_hero_image_alt', 'value': 'Ugandan mother protecting her children', 'label': 'Home Hero Image Alt Text', 'page': 'home', 'type': 'text', 'description': 'Alt text for hero section image' },
             
             # Home Page - News/Updates Section
-            'home_news_badge_text': { 'key': 'home_news_badge_text', 'value': 'Our Impact', 'label': 'Home News Badge Text', 'page': 'home', 'type': 'text', 'description': 'Badge text above news section title' },
+            'home_news_badge_text': { 'key': 'home_news_badge_text', 'value': 'Latest News', 'label': 'Home News Badge Text', 'page': 'home', 'type': 'text', 'description': 'Badge text above news section title' },
             
             # Home Page - Partners Section (managed via settings but can have overrides)
             
@@ -473,7 +473,7 @@ class Command(BaseCommand):
             'footer_hotline_label': { 'key': 'footer_hotline_label', 'value': 'Toll Free', 'label': 'Footer Hotline Label', 'page': 'footer', 'type': 'text', 'description': 'Label above the footer hotline number' },
             'footer_hotline_number': { 'key': 'footer_hotline_number', 'value': 'Call 116', 'label': 'Footer Hotline Number', 'page': 'footer', 'type': 'text', 'description': 'Footer hotline number text' },
             'footer_email_label': { 'key': 'footer_email_label', 'value': 'Email Us', 'label': 'Footer Email Label', 'page': 'footer', 'type': 'text', 'description': 'Label above the footer email address' },
-            'footer_email_address': { 'key': 'footer_email_address', 'value': 'info@sauti116.ug', 'label': 'Footer Email Address', 'page': 'footer', 'type': 'text', 'description': 'Contact email shown in the footer (edit here to update it site-wide)' },
+            'footer_email_address': { 'key': 'footer_email_address', 'value': 'sautichl@mglsd.go.ug', 'label': 'Footer Email Address', 'page': 'footer', 'type': 'text', 'description': 'Contact email shown in the footer (edit here to update it site-wide)' },
             'footer_copyright': { 'key': 'footer_copyright', 'value': '© 2026 Sauti 116. Ministry of Gender, Labour and Social Development.', 'label': 'Footer Copyright', 'page': 'footer', 'type': 'text', 'description': 'Footer copyright line' },
             'footer_country_label': { 'key': 'footer_country_label', 'value': 'Uganda', 'label': 'Footer Country Label', 'page': 'footer', 'type': 'text', 'description': 'Country label in the footer bottom bar' },
 
@@ -485,7 +485,7 @@ class Command(BaseCommand):
             'contact_channels_description': { 'key': 'contact_channels_description', 'value': 'Choose the best way to reach us for your needs.', 'label': 'Contact Channels Description', 'page': 'contact', 'type': 'text', 'description': 'Contact channels section description' },
             'contact_fallback_email_title': { 'key': 'contact_fallback_email_title', 'value': 'Email Us', 'label': 'Contact Fallback Email Title', 'page': 'contact', 'type': 'heading', 'description': 'Fallback email card title' },
             'contact_fallback_email_description': { 'key': 'contact_fallback_email_description', 'value': 'For general inquiries and information.', 'label': 'Contact Fallback Email Description', 'page': 'contact', 'type': 'text', 'description': 'Fallback email card description' },
-            'contact_fallback_email_address': { 'key': 'contact_fallback_email_address', 'value': 'info@sauti116.ug', 'label': 'Contact Fallback Email Address', 'page': 'contact', 'type': 'text', 'description': 'Fallback email address' },
+            'contact_fallback_email_address': { 'key': 'contact_fallback_email_address', 'value': 'sautichl@mglsd.go.ug', 'label': 'Contact Fallback Email Address', 'page': 'contact', 'type': 'text', 'description': 'Fallback email address' },
             'contact_action_send_email': { 'key': 'contact_action_send_email', 'value': 'Send Email', 'label': 'Contact Send Email Action', 'page': 'contact', 'type': 'button', 'description': 'Send email action button text' },
             'contact_form_title': { 'key': 'contact_form_title', 'value': 'Send a Message', 'label': 'Contact Form Title', 'page': 'contact', 'type': 'heading', 'description': 'Contact form card title' },
             'contact_form_subtitle': { 'key': 'contact_form_subtitle', 'value': 'We typically respond within 24 hours.', 'label': 'Contact Form Subtitle', 'page': 'contact', 'type': 'text', 'description': 'Contact form card subtitle' },
@@ -534,6 +534,14 @@ class Command(BaseCommand):
             'resources_chart_age_subtitle': { 'key': 'resources_chart_age_subtitle', 'value': 'Cases by age groups', 'label': 'Resources Chart Age Subtitle', 'page': 'resources', 'type': 'text', 'description': 'Age chart subtitle' },
             'resources_chart_region_title': { 'key': 'resources_chart_region_title', 'value': 'Regional Breakdown', 'label': 'Resources Chart Region Title', 'page': 'resources', 'type': 'heading', 'description': 'Region chart title' },
             'resources_chart_region_subtitle': { 'key': 'resources_chart_region_subtitle', 'value': 'Cases reported per region', 'label': 'Resources Chart Region Subtitle', 'page': 'resources', 'type': 'text', 'description': 'Region chart subtitle' },
+            'resources_chart_categories_title': { 'key': 'resources_chart_categories_title', 'value': 'Cases by Main Category', 'label': 'Resources Chart Main Categories Title', 'page': 'resources', 'type': 'heading', 'description': 'Main categories chart title' },
+            'resources_chart_categories_subtitle': { 'key': 'resources_chart_categories_subtitle', 'value': 'Abuse, counselling, and information and inquiry', 'label': 'Resources Chart Main Categories Subtitle', 'page': 'resources', 'type': 'text', 'description': 'Main categories chart subtitle' },
+            'resources_case_type_abuse': { 'key': 'resources_case_type_abuse', 'value': 'Abuse cases', 'label': 'Resources Case Type: Abuse', 'page': 'resources', 'type': 'text', 'description': 'Name shown on charts for abuse cases' },
+            'resources_case_type_counselling': { 'key': 'resources_case_type_counselling', 'value': 'Counselling cases', 'label': 'Resources Case Type: Counselling', 'page': 'resources', 'type': 'text', 'description': 'Name shown on charts for counselling cases' },
+            'resources_case_type_information': { 'key': 'resources_case_type_information', 'value': 'Information and inquiry cases', 'label': 'Resources Case Type: Information', 'page': 'resources', 'type': 'text', 'description': 'Name shown on charts for information and inquiry cases' },
+            'resources_case_type_all': { 'key': 'resources_case_type_all', 'value': 'All cases', 'label': 'Resources Case Type: All', 'page': 'resources', 'type': 'text', 'description': 'Name shown on charts when every case type is included' },
+            'resources_stats_unavailable': { 'key': 'resources_stats_unavailable', 'value': 'Live statistics are not available right now. Please try again shortly.', 'label': 'Resources Statistics Unavailable', 'page': 'resources', 'type': 'text', 'description': 'Shown when the helpline statistics cannot be loaded' },
+            'resources_stats_people_note': { 'key': 'resources_stats_people_note', 'value': 'Gender, region, age and district count each person recorded on a case. One case can involve more than one person, so these totals can be higher than the number of cases.', 'label': 'Resources Statistics: People Note', 'page': 'resources', 'type': 'text', 'description': 'Small note under the statistics charts' },
             'resources_download': { 'key': 'resources_download', 'value': 'Download', 'label': 'Resources Download', 'page': 'resources', 'type': 'button', 'description': 'Download button text' },
             'resources_downloading': { 'key': 'resources_downloading', 'value': 'Downloading...', 'label': 'Resources Downloading', 'page': 'resources', 'type': 'text', 'description': 'Download button loading state' },
             'resources_page_title': { 'key': 'resources_page_title', 'value': 'Resources', 'label': 'Resources Page Title', 'page': 'resources', 'type': 'heading', 'description': 'Resources hero title prefix' },
@@ -555,6 +563,13 @@ class Command(BaseCommand):
             'resources_read_more': { 'key': 'resources_read_more', 'value': '+ Read more', 'label': 'Resources Read More', 'page': 'resources', 'type': 'button', 'description': 'Expand description button text' },
             'resources_show_less': { 'key': 'resources_show_less', 'value': '− Show less', 'label': 'Resources Show Less', 'page': 'resources', 'type': 'button', 'description': 'Collapse description button text' },
             'resources_downloads_count': { 'key': 'resources_downloads_count', 'value': 'downloads', 'label': 'Resources Downloads Count', 'page': 'resources', 'type': 'text', 'description': 'Download count suffix label' },
+
+            # Contact page notice, home help services, 404 page
+            'contact_help_notice_title': { 'key': 'contact_help_notice_title', 'value': 'Do you or someone else need help?', 'label': 'Contact Help Notice Title', 'page': 'contact', 'type': 'heading', 'description': 'Notice above the contact form' },
+            'contact_help_notice_text': { 'key': 'contact_help_notice_text', 'value': 'Please do not use this form. Call 116 free at any time, or report a case so our team can act on it right away.', 'label': 'Contact Help Notice Text', 'page': 'contact', 'type': 'text', 'description': 'Notice above the contact form' },
+            'contact_help_notice_button': { 'key': 'contact_help_notice_button', 'value': 'Report a case', 'label': 'Contact Help Notice Button', 'page': 'contact', 'type': 'button', 'description': 'Button in the notice above the contact form' },
+            'home_services_title': { 'key': 'home_services_title', 'value': 'How We Can Help', 'label': 'Home Services Title', 'page': 'home', 'type': 'heading', 'description': 'Heading above the help services (edited under Help Services)' },
+            'home_services_description': { 'key': 'home_services_description', 'value': 'Free and confidential support, for every age.', 'label': 'Home Services Description', 'page': 'home', 'type': 'text', 'description': 'Line under the help services heading' },
 
             # Videos Page - Additional Keys
             'videos_filter_videos': { 'key': 'videos_filter_videos', 'value': 'VIDEOS', 'label': 'Videos Filter Videos', 'page': 'videos', 'type': 'button', 'description': 'Jump-to-Videos-section nav pill' },

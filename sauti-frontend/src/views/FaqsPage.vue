@@ -5,7 +5,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ siteContent.getContent('faqs_page_title', 'Frequently Asked') }}
+            {{ headingLead(siteContent.getContent('faqs_page_title', 'Frequently Asked'), siteContent.getContent('faqs_page_title_highlight', 'Questions')) }}
             <span class="text-accent-yellow">{{ siteContent.getContent('faqs_page_title_highlight', 'Questions') }}</span>
           </h1>
           <p class="hero-subtitle">
@@ -265,6 +265,7 @@
 </template>
 
 <script setup>
+  import { headingLead } from '@/utils/headings'
   import { ref, computed, onMounted, watch } from 'vue'
   import { useFaqsStore } from '@/store/faqs'
   import { useSettingsStore } from '@/store/settings'

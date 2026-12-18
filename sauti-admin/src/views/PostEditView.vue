@@ -36,7 +36,7 @@
         <button
           @click="saveDraft"
               class="btn-secondary flex items-center"
-          :disabled="loading"
+          :disabled="!ready || loading"
         >
               <svg class="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
@@ -47,7 +47,7 @@
         <button
           @click="updatePost"
               class="btn-primary flex items-center"
-          :disabled="loading || !form.title"
+          :disabled="!ready || loading || !form.title"
         >
               <svg class="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
@@ -62,7 +62,19 @@
     <!-- Main Content -->
     <div class="p-6">
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <LoadingState v-if="!ready && !loadError" message="Loading post..." />
+
+    <!-- The form stays hidden if the post did not load: saving an empty form would wipe it -->
+    <div v-else-if="loadError" role="alert" class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+      <p class="text-red-800">{{ loadError }}</p>
+      <p class="mt-1 text-sm text-red-700">Nothing has been changed.</p>
+      <div class="mt-4 flex justify-center gap-3">
+        <button type="button" class="btn-primary" @click="loadPost">Try again</button>
+        <router-link to="/posts" class="btn-outline">Back to posts</router-link>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Main Content Area (Left Column) -->
       <div class="lg:col-span-2 space-y-6">
           <!-- Enhanced Post Title -->
@@ -105,35 +117,13 @@
                 </div>
               </div>
             </div>
-          
-          
-            <!-- Enhanced Main Content Input with Paragraph Support -->
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-              <div class="space-y-2">
-                <label class="block text-sm font-semibold text-gray-900">
-                  Main Content *
-                </label>
-                <p class="text-xs text-gray-500">Write your blog post content with paragraph formatting</p>
-                <textarea
-                  ref="editor"
-                  v-model="form.content"
-                  required
-                  rows="8"
-                  class="w-full px-4 py-3 border border-gray-300 rounded-xl text-base font-medium focus:outline-none focus:ring-2 focus:ring-[#8B4000] focus:border-[#8B4000] transition-all duration-200 placeholder-gray-400 resize-y"
-                  placeholder="Start typing your content here...
 
-You can create paragraphs by pressing Enter twice.
-
-Each paragraph will be properly formatted when displayed."
-                  style="font-family: 'Roboto', sans-serif; line-height: 1.6; min-height: 200px;"
-                  @focus="handleEditorFocus"
-                  @blur="handleEditorBlur"
-                ></textarea>
-                <div class="flex items-center justify-between text-xs text-gray-500">
-                  <span>{{ getWordCount() }} words • {{ getReadingTime() }} min read</span>
-                  <span class="text-green-600" v-if="form.content.length > 50">Good length</span>
-                </div>
-              </div>
+            <div class="p-6">
+              <RichTextEditor v-model="form.content" :upload-image="uploadContentImage" />
+              <p class="mt-2 text-xs text-gray-500">
+                Put the cursor where a picture should go, then choose Picture. Paragraphs are justified on the website
+                unless you pick another alignment.
+              </p>
             </div>
         </div>
 
@@ -184,12 +174,12 @@ Each paragraph will be properly formatted when displayed."
           
             <!-- Enhanced Categories -->
             <div class="mb-6">
-              <label class="block text-sm font-semibold text-gray-900 mb-3">Categories</label>
+              <label class="block text-sm font-semibold text-gray-900 mb-3">Category</label>
               <div class="space-y-3 max-h-40 overflow-y-auto border border-gray-200 rounded-xl p-3 bg-gray-50">
                 <label v-for="category in categories.filter(c => c && c.id)" :key="category.id" class="flex items-center p-2 rounded-lg hover:bg-white transition-colors cursor-pointer">
                 <input
-                  v-model="form.categories"
-                  :value="category.id"
+                  :checked="form.categories[0] === category.id"
+                  @change="form.categories = $event.target.checked ? [category.id] : []"
                   type="checkbox"
                     class="rounded border-gray-300 text-[#8B4000] focus:ring-[#8B4000] focus:ring-2"
                 />
@@ -477,7 +467,7 @@ Each paragraph will be properly formatted when displayed."
         <div class="space-y-3">
           <button
             @click="updatePost"
-            :disabled="loading || !form.title"
+            :disabled="!ready || loading || !form.title"
                 class="w-full btn-primary flex items-center justify-center"
                 style="font-family: 'Roboto', sans-serif;"
               >
@@ -514,7 +504,7 @@ Each paragraph will be properly formatted when displayed."
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePostsStore } from '@/stores/posts'
 import { useAuthStore } from '@/stores/auth'
@@ -526,6 +516,10 @@ import {
   XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { api } from '@/utils/api'
+import { apiErrorMessage } from '@/utils/filters'
+import { htmlToText } from '@/utils/richText'
+import { LoadingState } from '@/components/admin'
+import RichTextEditor from '@/components/common/RichTextEditor.vue'
 import AuditHistory from '@/components/common/AuditHistory.vue'
 
 const route = useRoute()
@@ -535,7 +529,6 @@ const authStore = useAuthStore()
 const toast = useToast()
 
 // Refs
-const editor = ref(null)
 const imageInput = ref(null)
 const secondaryImageInput = ref(null)
 const galleryInput = ref(null)
@@ -582,13 +575,13 @@ const tags = computed(() => {
   return tagList.filter(t => t && t.id)
 })
 
-// Editor methods (simplified - would use TipTap in real implementation)
+const uploadContentImage = async (file) => (await api.posts.uploadContentImage(file)).data.url
+const ready = ref(false) // true once the form holds the real post, so a half-loaded one can't be saved
 
 // Helper methods for content analysis
 const getWordCount = () => {
   if (!form.value.content) return 0
-  const text = form.value.content.replace(/<[^>]*>/g, '').trim()
-  return text.split(/\s+/).filter(word => word.length > 0).length
+  return htmlToText(form.value.content).split(/\s+/).filter(word => word.length > 0).length
 }
 
 const getReadingTime = () => {
@@ -836,6 +829,11 @@ const savePost = async () => {
     return
   }
 
+  if (!ready.value) {
+    toast.error('This post has not finished loading, so nothing was saved.')
+    return
+  }
+
   if (!form.value.content || !form.value.content.trim()) {
     toast.error('Please enter some content')
     return
@@ -854,24 +852,13 @@ const savePost = async () => {
     }
     
     // Add excerpt only if it exists or generate from content
-    const excerpt = form.value.excerpt?.trim() || (form.value.content ? form.value.content.replace(/<[^>]*>/g, '').substring(0, 160).trim() : '')
+    const excerpt = form.value.excerpt?.trim() || htmlToText(form.value.content).substring(0, 160).trim()
     if (excerpt) {
       postData.excerpt = excerpt
     }
     
-    // Add category only if selected (ensure it's a number)
-    if (form.value.categories && Array.isArray(form.value.categories) && form.value.categories.length > 0) {
-      const categoryId = form.value.categories[0]
-      if (categoryId) {
-        // Ensure category is a number (ID)
-        const parsedCategoryId = typeof categoryId === 'number' ? categoryId : parseInt(categoryId, 10)
-        // Skip if parsing failed
-        if (!isNaN(parsedCategoryId) && parsedCategoryId > 0) {
-          postData.category = parsedCategoryId
-        }
-      }
-    }
-    
+    postData.category = form.value.categories?.[0] || null // null clears it
+
     // Add tags only if there are any (ensure they're numbers)
     const tagIds = getTagIds(tagsInput.value)
     if (tagIds && tagIds.length > 0) {
@@ -911,12 +898,6 @@ const savePost = async () => {
       postData.secondary_image = null
     }
     
-    // Debug: Log the data being sent
-    console.log('Post data being sent:', {
-      ...postData,
-      featured_image: postData.featured_image instanceof File ? `File: ${postData.featured_image.name}` : 'No file'
-    })
-
     if (isEditing.value) {
       const updatedPost = await postsStore.updatePost(route.params.slug, postData)
       // Update form with new image URL from response
@@ -936,54 +917,21 @@ const savePost = async () => {
     }
   } catch (err) {
     console.error('Save error:', err)
-    console.error('Error response:', err.response?.data)
-    console.error('Post data sent:', postData)
-    
-    // Extract detailed error message
-    let errorMessage = 'Failed to save post'
-    
-    if (err.response?.data) {
-      const data = err.response.data
-      
-      // Handle Django REST Framework validation errors
-      if (data.detail) {
-        errorMessage = data.detail
-      } else if (typeof data === 'object') {
-        // Collect all field errors
-        const fieldErrors = []
-        Object.keys(data).forEach(field => {
-          if (Array.isArray(data[field])) {
-            fieldErrors.push(`${field}: ${data[field].join(', ')}`)
-          } else if (typeof data[field] === 'string') {
-            fieldErrors.push(`${field}: ${data[field]}`)
-          } else {
-            fieldErrors.push(`${field}: ${JSON.stringify(data[field])}`)
-          }
-        })
-        if (fieldErrors.length > 0) {
-          errorMessage = fieldErrors.join('; ')
-        }
-      } else if (typeof data === 'string') {
-        errorMessage = data
-      }
-    } else if (err.message) {
-      errorMessage = err.message
-    }
-    
-    toast.error(errorMessage)
+    toast.error(apiErrorMessage(err, 'Failed to save post'))
   } finally {
     loading.value = false
   }
 }
 
 // Lifecycle
-onMounted(async () => {
+const loadError = ref('')
+async function loadPost() {
+  loadError.value = ''
   try {
     // Set author
     form.value.author = authStore.userFullName || 'Admin'
 
-    await postsStore.fetchCategories()
-    await postsStore.fetchTags()
+    await Promise.all([postsStore.fetchCategories(), postsStore.fetchTags()])
 
     if (isEditing.value) {
       const post = await postsStore.fetchPost(route.params.slug)
@@ -1014,99 +962,13 @@ onMounted(async () => {
       // }
       
       tagsInput.value = post.tags?.map(t => t.name).join(', ') || ''
-      
-      // Update editor content
-      await nextTick()
-      if (editor.value) {
-        // For textarea, the content is already set via v-model
-        // Just focus the editor
-        editor.value.focus()
-        
-        // Move cursor to the end of the content
-        const length = editor.value.value.length
-        editor.value.setSelectionRange(length, length)
-      }
     }
+    ready.value = true
   } catch (err) {
     console.error('Failed to load post data:', err)
-    toast.error('Failed to load post data')
+    loadError.value = apiErrorMessage(err, 'The post could not be loaded.')
   }
-})
+}
+
+onMounted(loadPost)
 </script>
-
-<style scoped>
-/* Editor styles */
-[contenteditable]:focus {
-  outline: none;
-}
-
-[contenteditable]:empty:before {
-  content: attr(placeholder);
-  color: #9ca3af;
-  pointer-events: none;
-}
-
-[contenteditable] {
-  direction: ltr !important;
-  text-align: left !important;
-  unicode-bidi: normal !important;
-  writing-mode: horizontal-tb !important;
-}
-
-.editor-content {
-  direction: ltr !important;
-  text-align: left !important;
-  unicode-bidi: normal !important;
-  writing-mode: horizontal-tb !important;
-}
-
-textarea.editor-content {
-  direction: ltr !important;
-  text-align: left !important;
-  unicode-bidi: normal !important;
-  writing-mode: horizontal-tb !important;
-  font-family: 'Roboto', sans-serif !important;
-  white-space: pre-wrap !important;
-  word-wrap: break-word !important;
-}
-
-.prose h1 {
-  @apply text-2xl font-bold mt-6 mb-4 text-gray-900;
-}
-
-.prose h2 {
-  @apply text-xl font-semibold mt-5 mb-3 text-gray-800;
-}
-
-.prose p {
-  @apply mb-3 text-gray-700 leading-relaxed;
-}
-
-.prose ul, .prose ol {
-  @apply mb-3 pl-6;
-}
-
-.prose li {
-  @apply mb-1;
-}
-
-.prose strong {
-  @apply font-semibold;
-}
-
-.prose em {
-  @apply italic;
-}
-
-.prose u {
-  @apply underline;
-}
-
-.prose a {
-  @apply text-[#8B4000] hover:text-[#A0522D] underline;
-}
-
-.prose img {
-  @apply max-w-full h-auto rounded-lg shadow-sm;
-}
-</style>

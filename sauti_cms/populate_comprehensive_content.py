@@ -95,7 +95,7 @@ COMPREHENSIVE_CONTENT = [
     {
         "key": "home_news_badge_text",
         "label": "Home News Badge Text",
-        "value": "Our Impact",
+        "value": "Latest News",
         "page": "home",
         "type": "text",
         "description": "Badge text for news section"
@@ -555,7 +555,7 @@ COMPREHENSIVE_CONTENT = [
     {
         "key": "about_hero_right_column",
         "label": "About Hero Right Column Text",
-        "value": "Every Child Matters",
+        "value": "Every One Matters",
         "page": "about",
         "type": "text",
         "description": "Right column text in grid"
@@ -765,14 +765,6 @@ COMPREHENSIVE_CONTENT = [
     # CONTACT PAGE
     # =========================
     {
-        "key": "contact_page_title",
-        "label": "Contact Page Title",
-        "value": "Get in Touch",
-        "page": "contact",
-        "type": "heading",
-        "description": "Contact page main title"
-    },
-    {
         "key": "contact_page_subtitle",
         "label": "Contact Page Subtitle",
         "value": "We'd love to hear from you. Reach out to us today.",
@@ -804,14 +796,6 @@ COMPREHENSIVE_CONTENT = [
     # =========================
     # OPERATIONS PAGE
     # =========================
-    {
-        "key": "operations_page_title",
-        "label": "Operations Page Title",
-        "value": "How We Operate",
-        "page": "operations",
-        "type": "heading",
-        "description": "Operations page title"
-    },
     {
         "key": "operations_page_description",
         "label": "Operations Page Description",
@@ -845,14 +829,6 @@ COMPREHENSIVE_CONTENT = [
     # BLOG PAGE
     # =========================
     {
-        "key": "blog_page_title",
-        "label": "Blog Page Title",
-        "value": "Latest News & Articles",
-        "page": "blog",
-        "type": "heading",
-        "description": "Blog page title"
-    },
-    {
         "key": "blog_page_description",
         "label": "Blog Page Description",
         "value": "Stay updated with our latest stories and insights.",
@@ -865,14 +841,6 @@ COMPREHENSIVE_CONTENT = [
     # RESOURCES PAGE
     # =========================
     {
-        "key": "resources_page_title",
-        "label": "Resources Page Title",
-        "value": "Resources & Materials",
-        "page": "resources",
-        "type": "heading",
-        "description": "Resources page title"
-    },
-    {
         "key": "resources_page_description",
         "label": "Resources Page Description",
         "value": "Download guides, toolkits, and materials to support you.",
@@ -884,14 +852,6 @@ COMPREHENSIVE_CONTENT = [
     # =========================
     # FAQs PAGE
     # =========================
-    {
-        "key": "faqs_page_title",
-        "label": "FAQs Page Title",
-        "value": "Frequently Asked Questions",
-        "page": "faqs",
-        "type": "heading",
-        "description": "FAQs page title"
-    },
     {
         "key": "faqs_page_description",
         "label": "FAQs Page Description",
@@ -995,7 +955,7 @@ COMPREHENSIVE_CONTENT = [
     {
         "key": "footer_email_address",
         "label": "Footer Email Address",
-        "value": "info@sauti116.ug",
+        "value": "sautichl@mglsd.go.ug",
         "page": "footer",
         "type": "text",
         "description": "Email address in footer"

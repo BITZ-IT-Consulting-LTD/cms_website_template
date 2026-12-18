@@ -672,6 +672,11 @@ div:not([class*="count"]):not([class*="number"]) {
     /* Fixed at 14px minimum for better Android readability */
   }
 
+  /* Highlighted words in a heading keep the size of the heading */
+  :is(h1, h2, h3, h4, h5, h6) span {
+    font-size: inherit;
+  }
+
   /* Footer link tap targets for mobile accessibility */
   footer a {
     min-height: 48px;
@@ -690,8 +695,11 @@ div:not([class*="count"]):not([class*="number"]) {
     touch-action: manipulation;
   }
 
-  /* Override for icon-only buttons */
-  .icon-button, [aria-label]:not([aria-label=""]) {
+  /* Tap targets for icon-only buttons and links. Only those: labelled menus,
+     sections and lists must keep their own layout. */
+  .icon-button,
+  a[aria-label]:not([aria-label=""]),
+  button[aria-label]:not([aria-label=""]) {
     min-height: 48px;
     min-width: 48px;
     display: inline-flex;

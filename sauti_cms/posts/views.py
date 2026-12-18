@@ -1,5 +1,10 @@
+import uuid
+
 from django.core import signing
-from rest_framework import generics, permissions, filters
+from django.core.files.storage import default_storage
+from django.utils import timezone
+from rest_framework import generics, permissions, filters, serializers, status
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.exceptions import PermissionDenied
@@ -138,6 +143,41 @@ class PostDetailView(generics.RetrieveUpdateDestroyAPIView):
         
     def perform_update(self, serializer):
         serializer.save(last_updated_by=self.request.user)
+
+
+class ContentImageSerializer(serializers.Serializer):
+    MAX_BYTES = 5 * 1024 * 1024
+    EXTENSIONS = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp', 'GIF': 'gif'}
+
+    image = serializers.ImageField()
+
+    def validate_image(self, image):
+        if image.size > self.MAX_BYTES:
+            raise serializers.ValidationError('Please choose a picture smaller than 5MB.')
+        # image.image is the file as Pillow read it, so this is the real format
+        # rather than whatever the file name claims.
+        if image.image.format not in self.EXTENSIONS:
+            raise serializers.ValidationError('Please use a JPG, PNG, WebP or GIF picture.')
+        return image
+
+
+class ContentImageUploadView(APIView):
+    """
+    POST /api/posts/content-images/ - Store a picture for use inside post text.
+    Not tied to a post, so it also works while writing one that isn't saved yet.
+    """
+    permission_classes = [IsEditorOrReadOnly]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        serializer = ContentImageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        image = serializer.validated_data['image']
+        extension = ContentImageSerializer.EXTENSIONS[image.image.format]
+        image.seek(0)
+        name = default_storage.save(
+            f'posts/content/{timezone.now():%Y/%m}/{uuid.uuid4().hex}.{extension}', image)
+        return Response({'url': default_storage.url(name)}, status=status.HTTP_201_CREATED)
 
 
 class PostImageListCreateView(generics.ListCreateAPIView):

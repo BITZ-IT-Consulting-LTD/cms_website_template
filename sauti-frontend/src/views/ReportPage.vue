@@ -95,8 +95,8 @@
                   <MessageSquareText class="w-4 h-4 md:w-5 md:h-5" />
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="text-[10px] md:text-xs font-bold text-gray-400 uppercase tracking-wide" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">SMS Shortcode</p>
-                  <p class="font-bold text-secondary text-xs md:text-sm break-words" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ smsLabel }}</p>
+                  <p class="text-[10px] md:text-xs font-bold text-gray-400 uppercase tracking-wide" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">Send an SMS</p>
+                  <component :is="smsLink ? 'a' : 'p'" :href="smsLink || null" class="font-bold text-secondary text-xs md:text-sm break-words" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ smsLabel }}</component>
                 </div>
               </div>
               <div class="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-white rounded-xl md:rounded-2xl shadow-sm border border-gray-100">
@@ -105,7 +105,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                   <p class="text-[10px] md:text-xs font-bold text-gray-400 uppercase tracking-wide" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">Mobile App</p>
-                  <p class="font-bold text-secondary text-xs md:text-sm break-words" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ appLabel }}</p>
+                  <component :is="appUrl ? 'a' : 'p'" :href="appUrl || null" :target="appUrl ? '_blank' : null" rel="noopener noreferrer" class="font-bold text-secondary text-xs md:text-sm break-words" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ appLabel }}</component>
                 </div>
               </div>
               <div class="flex items-center gap-3 md:gap-4 p-3 md:p-4 bg-white rounded-xl md:rounded-2xl shadow-sm border border-gray-100">
@@ -138,6 +138,8 @@
   import { ref, computed, onMounted } from 'vue'
   import { api } from '@/utils/axios'
   import { toWaMeNumber } from '@/utils/phone'
+  import { isSmsContact, isWhatsAppContact, smsHref } from '@/utils/contacts'
+  import { useSettingsStore } from '@/store/settings'
   import ReportForm from '@/components/reports/ReportForm.vue'
 
   import {
@@ -165,9 +167,10 @@
     whatsapp: '256743889999',
     sms: 'Text to 8500',
     app: 'SafePal App',
-    email: 'info@sauti.mglsd.go.ug',
+    email: 'sautichl@mglsd.go.ug',
   }
 
+  const settingsStore = useSettingsStore()
   const contacts = ref([])
 
   const findContact = (predicate) => contacts.value.find(predicate)
@@ -186,18 +189,18 @@
   const whatsappValue = computed(() => whatsappContact.value?.value || FALLBACKS.whatsapp)
   const whatsappHref = computed(() => `https://wa.me/${toWaMeNumber(whatsappValue.value)}`)
 
-  // SMS Shortcode — no CMS Contact record for this exists in the seed data
-  // (icon 'message-square'/'send' records seen in the wild are the "Hello to
-  // 116" chatbot number, not the "8500" shortcode), so this always falls
-  // back to the hardcoded label unless an admin later adds a matching one.
-  const smsContact = computed(() => findContact(c => c.icon === 'message-square' || c.icon === 'send'))
+  // SMS — Contact record: one of the message icons.
+  const smsContact = computed(() => findContact(isSmsContact))
   const smsLabel = computed(() => smsContact.value?.value || FALLBACKS.sms)
+  const smsLink = computed(() => smsHref(smsLabel.value))
 
-  // Mobile App — the admin Contact Info icon list has no dedicated "app"
-  // icon/type, so there is no reliable CMS record to resolve this from; kept
-  // as a best-effort name match with the hardcoded label as fallback.
-  const appContact = computed(() => findContact(c => /app/i.test(c.name || '')))
-  const appLabel = computed(() => appContact.value?.value || appContact.value?.name || FALLBACKS.app)
+  // Mobile app — "App" as a whole word: matching it anywhere also matched
+  // "WhatsApp" and showed that number here as the app.
+  const appContact = computed(() => findContact(c => !isWhatsAppContact(c) && /\bapp\b/i.test(c.name || '')))
+  const appUrl = computed(() =>
+    [appContact.value?.value, settingsStore.settings.social_safepal].find(v => /^https?:\/\//i.test(v || '')) || ''
+  )
+  const appLabel = computed(() => appContact.value?.name || FALLBACKS.app)
 
   // Email — Contact record: type 'email', icon 'envelope'.
   const emailContact = computed(() => findContact(c => c.type === 'email' || c.icon === 'envelope'))

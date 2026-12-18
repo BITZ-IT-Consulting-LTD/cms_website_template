@@ -17,8 +17,11 @@
 
         <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-black/5 to-transparent opacity-80 group-hover:opacity-100 transition-opacity"></div>
 
-        <div v-if="post.is_featured" class="absolute top-3 left-3 sm:top-4 sm:left-4">
-          <span class="bg-primary text-neutral-white px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-lg">
+        <div class="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap gap-2">
+          <span v-if="typeLabel" class="bg-secondary text-neutral-white px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-lg">
+            {{ typeLabel }}
+          </span>
+          <span v-if="post.is_featured" class="bg-primary text-neutral-white px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-lg">
             Featured
           </span>
         </div>
@@ -85,7 +88,10 @@
     img.src = src
   }
 
+  const typeLabel = computed(() => ({ NEWS: 'News', BLOG: 'Blog' })[props.post.post_type] || '')
+
   const categoryLabel = computed(() => {
+    if (props.post.category_name) return props.post.category_name
     const cat = props.post.category
     if (!cat) return ''
     if (typeof cat === 'string') return cat

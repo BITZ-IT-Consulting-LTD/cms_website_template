@@ -12,6 +12,29 @@ const apiClient = axios.create({
   },
 })
 
+// The server sends 20 items at a time. Admin lists search, filter and count in
+// the browser, so they need every item; without this, item 21 onwards could not
+// be found or edited.
+const getAllPages = async (url, params = {}) => {
+  const response = await apiClient.get(url, { params })
+  if (!Array.isArray(response.data?.results)) return response
+  const items = [...response.data.results]
+  let hasMore = !!response.data.next
+  for (let page = 2; hasMore; page++) {
+    const { data } = await apiClient.get(url, { params: { ...params, page } })
+    items.push(...data.results)
+    hasMore = !!data.next
+  }
+  return { ...response, data: items }
+}
+
+const categoryApi = (base) => ({
+  list: () => getAllPages(base),
+  create: (data) => apiClient.post(base, data),
+  update: (id, data) => apiClient.patch(`${base}${id}/`, data),
+  delete: (id) => apiClient.delete(`${base}${id}/`),
+})
+
 const createFormData = (data) => {
   if (data instanceof FormData) return data
   const formData = new FormData()
@@ -29,6 +52,13 @@ const createFormData = (data) => {
       }
       // If it's a string (existing URL), or any other case for a file field, do nothing.
       // The backend will keep the existing file if the key is not present or not a file.
+      return
+    }
+
+    // An empty value clears these. Skipping null left the old one in place, so
+    // "no category" and "clear schedule" never saved.
+    if (value === null && ['category', 'category_id', 'scheduled_publish_at'].includes(key)) {
+      formData.append(key, '')
       return
     }
 
@@ -168,7 +198,7 @@ export const api = {
   },
 
   posts: {
-    list: (params) => apiClient.get('/posts/', { params }),
+    list: (params) => getAllPages('/posts/', params),
     get: (slug) => apiClient.get(`/posts/${slug}/`),
     create: (data) => apiClient.post('/posts/', createFormData(data), {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -179,6 +209,10 @@ export const api = {
     delete: (slug) => apiClient.delete(`/posts/${slug}/`),
     history: (id) => apiClient.get(`/posts/${id}/history/`),
     previewToken: (slug) => apiClient.get(`/posts/${slug}/preview-token/`),
+    // A picture placed inside the post text. Works before the post is saved.
+    uploadContentImage: (file) => apiClient.post('/posts/content-images/', createFormData({ image: file }), {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
     // Unlimited gallery images for a post (keyed by numeric post id, not slug).
     images: {
       list: (postId) => apiClient.get(`/posts/${postId}/images/`),
@@ -190,23 +224,12 @@ export const api = {
       }),
       delete: (postId, imageId) => apiClient.delete(`/posts/${postId}/images/${imageId}/`),
     },
-    categories: {
-      list: () => apiClient.get('/posts/categories/'),
-      create: (data) => apiClient.post('/posts/categories/', data),
-      update: (id, data) => apiClient.put(`/posts/categories/${id}/`, data).catch(() => {
-        // Fallback to PATCH if PUT not supported
-        return apiClient.patch(`/posts/categories/${id}/`, data)
-      }),
-      delete: (id) => apiClient.delete(`/posts/categories/${id}/`).catch(() => {
-        // Handle gracefully if endpoint doesn't exist
-        return Promise.reject(new Error('Delete endpoint not available'))
-      }),
-    },
+    categories: categoryApi('/posts/categories/'),
     tags: () => apiClient.get('/posts/tags/'),
   },
 
   videos: {
-    list: (params) => apiClient.get('/videos/', { params }),
+    list: (params) => getAllPages('/videos/', params),
     get: (slug) => apiClient.get(`/videos/${slug}/`),
     create: (data) => apiClient.post('/videos/', createFormData(data), {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -215,22 +238,11 @@ export const api = {
       headers: { 'Content-Type': 'multipart/form-data' }
     }),
     delete: (slug) => apiClient.delete(`/videos/${slug}/`),
-    categories: {
-      list: () => apiClient.get('/videos/categories/'),
-      create: (data) => apiClient.post('/videos/categories/', data),
-      update: (id, data) => apiClient.put(`/videos/categories/${id}/`, data).catch(() => {
-        // Fallback to PATCH if PUT not supported
-        return apiClient.patch(`/videos/categories/${id}/`, data)
-      }),
-      delete: (id) => apiClient.delete(`/videos/categories/${id}/`).catch(() => {
-        // Handle gracefully if endpoint doesn't exist
-        return Promise.reject(new Error('Delete endpoint not available'))
-      }),
-    },
+    categories: categoryApi('/videos/categories/'),
   },
 
   resources: {
-    list: (params) => apiClient.get('/resources/', { params }),
+    list: (params) => getAllPages('/resources/', params),
     get: (slug) => apiClient.get(`/resources/${slug}/`),
     create: (data) => apiClient.post('/resources/', createFormData(data), {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -239,38 +251,21 @@ export const api = {
       headers: { 'Content-Type': 'multipart/form-data' }
     }),
     delete: (slug) => apiClient.delete(`/resources/${slug}/`),
-    categories: {
-      list: () => apiClient.get('/resources/categories/'),
-      create: (data) => apiClient.post('/resources/categories/', data),
-      update: (id, data) => apiClient.put(`/resources/categories/${id}/`, data).catch(() => {
-        return apiClient.patch(`/resources/categories/${id}/`, data)
-      }),
-      delete: (id) => apiClient.delete(`/resources/categories/${id}/`).catch(() => {
-        return Promise.reject(new Error('Delete endpoint not available'))
-      }),
-    },
+    stats: () => apiClient.get('/resources/stats/'),
+    categories: categoryApi('/resources/categories/'),
   },
 
   faqs: {
-    list: (params) => apiClient.get('/faqs/', { params }),
+    list: (params) => getAllPages('/faqs/', params),
     get: (id) => apiClient.get(`/faqs/${id}/`),
     create: (data) => apiClient.post('/faqs/', data),
     update: (id, data) => apiClient.put(`/faqs/${id}/`, data),
     delete: (id) => apiClient.delete(`/faqs/${id}/`),
-    categories: {
-      list: () => apiClient.get('/faqs/categories/'),
-      create: (data) => apiClient.post('/faqs/categories/', data),
-      update: (id, data) => apiClient.put(`/faqs/categories/${id}/`, data).catch(() => {
-        return apiClient.patch(`/faqs/categories/${id}/`, data)
-      }),
-      delete: (id) => apiClient.delete(`/faqs/categories/${id}/`).catch(() => {
-        return Promise.reject(new Error('Delete endpoint not available'))
-      }),
-    },
+    categories: categoryApi('/faqs/categories/'),
   },
 
   partners: {
-    list: (params) => apiClient.get('/partners/', { params }),
+    list: (params) => getAllPages('/partners/', params),
     get: (slug) => apiClient.get(`/partners/${slug}/`),
     create: (data) => apiClient.post('/partners/', createFormData(data), {
       headers: { 'Content-Type': 'multipart/form-data' }
@@ -284,8 +279,14 @@ export const api = {
   reports: {
     list: (params) => apiClient.get('/reports/list/', { params }),
     get: (id) => apiClient.get(`/reports/${id}/`),
-    update: (id, data) => apiClient.put(`/reports/${id}/`, data),
+    // PATCH: callers send only what changed. PUT demanded every field, so
+    // Escalate and Forward were always refused.
+    update: (id, data) => apiClient.patch(`/reports/${id}/`, data),
+    assignees: () => apiClient.get('/reports/assignees/'),
     addFollowUp: (id, data) => apiClient.post(`/reports/${id}/followup/`, data),
+    // Both make several helpline calls in a row, so allow longer than usual.
+    helplineCaseOptions: (id) => apiClient.get(`/reports/${id}/helpline-case/`, { timeout: 60000 }),
+    createHelplineCase: (id, data) => apiClient.post(`/reports/${id}/helpline-case/`, data, { timeout: 60000 }),
     history: (id) => apiClient.get(`/reports/${id}/history/`),
     exportPdf: (id) => apiClient.get(`/reports/${id}/export/pdf/`, { responseType: 'blob' }),
     exportCsv: (params) => apiClient.get('/reports/export/csv/', { params, responseType: 'blob' }),
@@ -432,6 +433,7 @@ export const api = {
     update: (id, data) => apiClient.patch(`/contact/feedback/${id}/`, data),
     delete: (id) => apiClient.delete(`/contact/feedback/${id}/`),
     exportPdf: (id) => apiClient.get(`/contact/feedback/${id}/export/pdf/`, { responseType: 'blob' }),
+    convert: (id, data) => apiClient.post(`/contact/feedback/${id}/convert/`, data),
     exportCsv: (params) => apiClient.get('/contact/feedback/export/csv/', { params, responseType: 'blob' }),
   },
 

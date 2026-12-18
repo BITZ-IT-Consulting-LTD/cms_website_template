@@ -1,12 +1,21 @@
 from datetime import datetime
 
+from django.db import transaction
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from reports.models import Report
+from reports.notifications import (
+    notify_new_report, notify_possible_help_request, run_after_commit,
+)
 from .models import FeedbackMessage
-from .serializers import FeedbackMessageSerializer, FeedbackCreateSerializer
+from .serializers import (
+    FeedbackCreateSerializer, FeedbackMessageSerializer, FeedbackToReportSerializer,
+)
 from .exports import generate_feedback_pdf, write_feedback_csv
 
 
@@ -48,12 +57,21 @@ class FeedbackCreateView(generics.CreateAPIView):
     serializer_class = FeedbackCreateSerializer
     permission_classes = [permissions.AllowAny]
 
+    def perform_create(self, serializer):
+        message = serializer.save()
+        if message.needs_urgent_attention:
+            run_after_commit(notify_possible_help_request, message.pk)
+
 class FeedbackListView(generics.ListAPIView):
     """
     GET /api/contact/feedback/list/ - List general feedback/inquiries
     Admin only.
     """
-    queryset = FeedbackMessage.objects.all().order_by('-submitted_at')
+    queryset = (
+        FeedbackMessage.objects
+        .select_related('reviewed_by', 'report')
+        .order_by('-submitted_at')
+    )
     serializer_class = FeedbackMessageSerializer
     permission_classes = [HasManageFeedback]
     # FeedbackAdmin.vue fetches once and does its own status filtering/
@@ -89,6 +107,63 @@ class FeedbackDetailView(generics.RetrieveUpdateDestroyAPIView):
             obj.reviewed_by = None
             obj.reviewed_at = None
             obj.save(update_fields=['reviewed_by', 'reviewed_at'])
+
+
+class FeedbackConvertView(APIView):
+    """
+    POST /api/contact/feedback/<id>/convert/ - turn a message into a case.
+
+    Creates a Report from the message, links the two and marks the message
+    reviewed. Needs both permissions: the caller reads feedback and creates a
+    case that then appears in Reports & Cases.
+    """
+    permission_classes = [HasManageFeedback]
+
+    def post(self, request, pk):
+        if not request.user.has_permission('manage_reports'):
+            raise PermissionDenied('You need permission to manage reports to create a case.')
+
+        serializer = FeedbackToReportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            # Locked so two people clicking at once can't create two cases.
+            message = get_object_or_404(FeedbackMessage.objects.select_for_update(), pk=pk)
+            if message.report_id:
+                return Response(
+                    {'detail': f'A case already exists for this message: {message.report.reference_number}.'},
+                    status=409,
+                )
+
+            staff_name = request.user.get_full_name() or request.user.username
+            received = timezone.localtime(message.submitted_at).strftime('%d %b %Y, %H:%M')
+            notes = f'Created by {staff_name} from General Feedback message #{message.pk}, received {received}.'
+            if data['notes'].strip():
+                notes += f"\n\n{data['notes'].strip()}"
+
+            name = (message.name or '').strip()
+            report = Report.objects.create(
+                category=data['category'],
+                reporting_for=data['reporting_for'],
+                description=message.message,
+                contact_name=name[:200],
+                contact_email=message.email or '',
+                contact_phone=data['contact_phone'],
+                location=data['location'],
+                is_anonymous=not name,
+                notes=notes,
+            )
+            message.report = report
+            message.is_archived = False
+            if not message.is_processed:
+                message.is_processed = True
+                message.reviewed_by = request.user
+                message.reviewed_at = timezone.now()
+            message.save()
+            run_after_commit(notify_new_report, report)
+
+        return Response(FeedbackMessageSerializer(message).data, status=201)
 
 
 class FeedbackExportPDFView(APIView):

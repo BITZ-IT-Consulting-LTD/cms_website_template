@@ -80,7 +80,7 @@ class Command(BaseCommand):
             },
             {
                 "question": "Is there any other way of reporting cases apart from calling 116?",
-                "answer": "Yes. You can report via U-report (SMS to 8500 for free), SafePal app (Google Play Store), Facebook (Sauti 116 Uganda Child Helpline), Email (uchl@mglsd.go.ug), walk to the centre in Kireka, or Twitter (@sauti116)."
+                "answer": "Yes. You can report via U-report (SMS to 8500 for free), SafePal app (Google Play Store), Facebook (Sauti 116 Uganda Child Helpline), Email (sautichl@mglsd.go.ug), walk to the centre in Kireka, or Twitter (@sauti116)."
             },
             {
                 "question": "Will the person I have reported know that it is I who reported them?",

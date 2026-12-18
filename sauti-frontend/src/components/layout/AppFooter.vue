@@ -16,34 +16,34 @@
               {{ siteContent.getContent('footer_brand_description', 'Uganda\'s verified National Child Helpline. Providing 24/7 confidential support, guidance, and emergency intervention for all citizens.') }}
             </p>
           </div>
-          <div class="flex gap-2 lg:gap-4">
+          <div class="flex flex-wrap gap-2 lg:gap-4">
              <!-- X (Twitter) -->
-             <a :href="siteContent.getContent('footer_social_x_url', 'https://x.com/sauti116?s=21')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="socialLinks.x" :aria-label="siteContent.getContent('footer_social_x_label', 'x')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="x" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_x_label', 'X') }}</span>
              </a>
              <!-- Instagram -->
-             <a :href="siteContent.getContent('footer_social_instagram_url', 'https://www.instagram.com/sauti116helpline?igsh=MTdyNjgwOG42ZjB2dA%3D%3D&utm_source=qr')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="socialLinks.instagram" :aria-label="siteContent.getContent('footer_social_instagram_label', 'instagram')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="instagram" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_instagram_label', 'Instagram') }}</span>
              </a>
              <!-- Facebook -->
-             <a :href="siteContent.getContent('footer_social_facebook_url', 'https://www.facebook.com/share/14W6eurox1o/')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="socialLinks.facebook" :aria-label="siteContent.getContent('footer_social_facebook_label', 'facebook')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="facebook" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_facebook_label', 'Facebook') }}</span>
              </a>
              <!-- TikTok -->
-             <a :href="siteContent.getContent('footer_social_tiktok_url', 'https://www.tiktok.com/@sauti116helplineuganda?_r=1&_t=ZS-952NtlMMSIs')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="socialLinks.tiktok" :aria-label="siteContent.getContent('footer_social_tiktok_label', 'tiktok')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="tiktok" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_tiktok_label', 'TikTok') }}</span>
              </a>
              <!-- YouTube -->
-             <a :href="siteContent.getContent('footer_social_youtube_url', 'https://www.youtube.com/@Sauti116HelplineUganda')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="socialLinks.youtube" :aria-label="siteContent.getContent('footer_social_youtube_label', 'youtube')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="youtube" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_youtube_label', 'YouTube') }}</span>
              </a>
              <!-- WhatsApp -->
-             <a :href="whatsappUrl" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
+             <a :href="whatsappUrl" :aria-label="siteContent.getContent('footer_social_whatsapp_label', 'WhatsApp')" target="_blank" rel="noopener noreferrer" class="social-btn group relative rounded-full bg-white flex items-center justify-center transition-all hover:scale-110 w-9 h-9 lg:w-12 lg:h-12">
                 <BrandIcon name="whatsapp" class="w-5 h-5 lg:w-6 lg:h-6" />
                 <span class="social-tooltip" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_social_whatsapp_label', 'WhatsApp') }}</span>
              </a>
@@ -99,13 +99,13 @@
                  </div>
               </a>
 
-              <a :href="`mailto:${siteContent.getContent('footer_email_address', 'info@sauti116.ug')}`" class="flex items-center gap-3 lg:gap-4 group">
+              <a :href="`mailto:${siteContent.getContent('footer_email_address', 'sautichl@mglsd.go.ug')}`" class="flex items-center gap-3 lg:gap-4 group">
                  <div class="rounded-xl lg:rounded-2xl bg-white/10 flex items-center justify-center group-hover:bg-white group-hover:text-primary transition-all w-10 h-10 lg:w-12 lg:h-12">
                     <Mail class="w-5 h-5 lg:w-6 lg:h-6" />
                  </div>
                  <div>
                     <span class="block text-[10px] lg:text-xs font-bold opacity-60 uppercase tracking-wider" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_email_label', 'Email Us') }}</span>
-                    <span class="text-sm lg:text-lg font-bold break-all" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_email_address', 'info@sauti116.ug') }}</span>
+                    <span class="text-sm lg:text-lg font-bold break-all" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">{{ siteContent.getContent('footer_email_address', 'sautichl@mglsd.go.ug') }}</span>
                  </div>
               </a>
            </div>
@@ -143,17 +143,14 @@ import {
 import { useSiteContent } from '@/composables/useSiteContent'
 import { useSettingsStore } from '@/store/settings'
 import BrandIcon from '@/components/common/BrandIcon.vue'
-import { toWaMeNumber } from '@/utils/phone'
+import { useSocialLinks } from '@/composables/useSocialLinks'
 
 const siteContent = useSiteContent('footer')
 const settingsStore = useSettingsStore()
 
 const isExternalUrl = (url) => typeof url === 'string' && /^https?:\/\//i.test(url)
 
-// Same normalisation ContactPage uses for its WhatsApp channel: the CMS value
-// may be entered in Uganda local format (e.g. '0743889999'), which wa.me
-// rejects — toWaMeNumber() converts it to the international digits-only form.
-const whatsappUrl = computed(() => `https://wa.me/${toWaMeNumber(siteContent.getContent('footer_social_whatsapp_number', '0743889999'))}`)
+const { socialLinks, whatsappUrl } = useSocialLinks()
 
 const privacyUrl = computed(() => settingsStore.settings.privacy_policy_url || '/privacy')
 const termsUrl = computed(() => settingsStore.settings.terms_of_service_url || '/terms')

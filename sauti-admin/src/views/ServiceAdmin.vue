@@ -36,7 +36,7 @@
                 <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Key: {{ service.key }}</span>
               </div>
             </div>
-            <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div class="flex gap-2">
               <button @click="editService(service)"
                 class="p-2.5 bg-gray-50 hover:bg-blue-50 rounded-xl text-gray-400 hover:text-blue-600 transition-all shadow-sm">
                 <PencilSquareIcon class="h-5 w-5" />
@@ -264,7 +264,9 @@
     PhoneIcon,
     ChatBubbleLeftRightIcon,
     FingerPrintIcon,
-    LifebuoyIcon
+    LifebuoyIcon,
+    ScaleIcon,
+    GlobeAltIcon
   } from '@heroicons/vue/24/outline';
 
   const toast = useToast();
@@ -317,7 +319,9 @@
       PhoneIcon,
       ChatBubbleLeftRightIcon,
       FingerPrintIcon,
-      LifebuoyIcon
+      LifebuoyIcon,
+      ScaleIcon,
+      GlobeAltIcon
     };
     return map[name] || ShieldCheckIcon;
   };

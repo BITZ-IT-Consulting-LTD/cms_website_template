@@ -142,7 +142,7 @@ export const useContentStore = defineStore('content', () => {
       social_online_reporting: { key: 'social_online_reporting', value: 'https://sauti.mglsd.go.ug', currentValue: 'https://sauti.mglsd.go.ug', page: 'footer', type: 'text' },
 
       // Contact Info
-      contact_email_info: { key: 'contact_email_info', value: 'info@sauti.mglsd.go.ug', currentValue: 'info@sauti.mglsd.go.ug', page: 'contact', type: 'text' },
+      contact_email_info: { key: 'contact_email_info', value: 'sautichl@mglsd.go.ug', currentValue: 'sautichl@mglsd.go.ug', page: 'contact', type: 'text' },
       contact_email_sautichl: { key: 'contact_email_sautichl', value: 'sautichl@mglsd.go.ug', currentValue: 'sautichl@mglsd.go.ug', page: 'contact', type: 'text' },
       contact_website: { key: 'contact_website', value: 'https://sauti.mglsd.go.ug', currentValue: 'https://sauti.mglsd.go.ug', page: 'contact', type: 'text' },
       contact_phone_main: { key: 'contact_phone_main', value: '116', currentValue: '116', page: 'contact', type: 'text' }

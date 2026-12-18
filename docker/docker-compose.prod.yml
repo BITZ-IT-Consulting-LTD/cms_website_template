@@ -41,6 +41,11 @@ services:
       - DB_USER=postgres
       - DB_PASSWORD=postgres
       - SECRET_KEY=django-insecure-prod-key-please-change
+      # Helpline that reports are sent to. Set these in docker/.env (never commit it).
+      - OPENCHS_API_URL=${OPENCHS_API_URL:-}
+      - OPENCHS_USERNAME=${OPENCHS_USERNAME:-}
+      - OPENCHS_PASSWORD=${OPENCHS_PASSWORD:-}
+      - OPENCHS_CHANNEL=${OPENCHS_CHANNEL:-WEBSITE}
       - ALLOWED_HOSTS=sauti.mglsd.go.ug,backend,127.0.0.1,localhost,172.17.3.2
       - CSRF_TRUSTED_ORIGINS=https://sauti.mglsd.go.ug,http://172.17.3.2,http://172.17.3.2:8080
       - CORS_ALLOWED_ORIGINS=https://sauti.mglsd.go.ug,http://localhost:8080,http://localhost:8085,http://172.17.3.2:8080
@@ -73,6 +78,11 @@ services:
       - DB_USER=postgres
       - DB_PASSWORD=postgres
       - SECRET_KEY=django-insecure-prod-key-please-change
+      # Helpline that reports are sent to. Set these in docker/.env (never commit it).
+      - OPENCHS_API_URL=${OPENCHS_API_URL:-}
+      - OPENCHS_USERNAME=${OPENCHS_USERNAME:-}
+      - OPENCHS_PASSWORD=${OPENCHS_PASSWORD:-}
+      - OPENCHS_CHANNEL=${OPENCHS_CHANNEL:-WEBSITE}
     command: sh /app/run_scheduler.sh
     depends_on:
       db:

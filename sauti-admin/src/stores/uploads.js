@@ -9,10 +9,10 @@ export const useUploadsStore = defineStore('uploads', () => {
   const loading = ref(false)
   const error = ref(null)
   const pages = ref([
-    { id: 'home', name: 'Home', slug: 'home' },
+    { id: 'home', name: 'Home', slug: '' },
     { id: 'about', name: 'About', slug: 'about' },
     { id: 'operations', name: 'Operations', slug: 'operations' },
-    { id: 'blog', name: 'Blog', slug: 'blog' },
+    { id: 'blog', name: 'Blog', slug: 'blogs' },
     { id: 'resources', name: 'Resources', slug: 'resources' },
     { id: 'faqs', name: 'FAQs', slug: 'faqs' },
     { id: 'partners', name: 'Partners', slug: 'partners' },
@@ -38,7 +38,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     error.value = null
 
     try {
-      const response = await api.get('/content/')
+      const response = await api.get('/content/site-content/')
       uploads.value = response.data.results || response.data
 
       // Sync to localStorage on initial load
@@ -59,7 +59,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     error.value = null
 
     try {
-      const response = await api.get(`/content/${key}/`)
+      const response = await api.get(`/content/site-content/${key}/`)
       currentUpload.value = response.data
       return response.data
     } catch (err) {
@@ -79,7 +79,7 @@ export const useUploadsStore = defineStore('uploads', () => {
       const upload = uploads.value.find(u => u.id === id)
       if (!upload) throw new Error('Upload not found')
 
-      const response = await api.patch(`/content/${upload.key}/`, uploadData)
+      const response = await api.patch(`/content/site-content/${upload.key}/`, uploadData)
 
       const index = uploads.value.findIndex(u => u.id === id)
       if (index !== -1) {
@@ -142,7 +142,7 @@ export const useUploadsStore = defineStore('uploads', () => {
     error.value = null
 
     try {
-      const response = await api.post('/content/', uploadData)
+      const response = await api.post('/content/site-content/', uploadData)
       uploads.value.unshift(response.data)
 
       // Sync to localStorage so frontend can access it
@@ -165,7 +165,7 @@ export const useUploadsStore = defineStore('uploads', () => {
       const upload = uploads.value.find(u => u.id === id)
       if (!upload) throw new Error('Upload not found')
 
-      await api.delete(`/content/${upload.key}/`)
+      await api.delete(`/content/site-content/${upload.key}/`)
 
       uploads.value = uploads.value.filter(u => u.id !== id)
       if (currentUpload.value?.id === id) {

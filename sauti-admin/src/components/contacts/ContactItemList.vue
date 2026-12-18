@@ -1,140 +1,128 @@
 <template>
-  <div class="space-y-8">
+  <div>
     <!-- Create/Edit Form -->
-    <div class="bg-white shadow-sm border border-gray-200 rounded-lg p-6">
-      <h2 class="text-xl font-bold text-gray-900 mb-4">{{ editingContact ? 'Edit Contact Item' : 'Add New Contact Item' }}</h2>
-      <form @submit.prevent="saveContact">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label for="name" class="block text-sm font-medium text-gray-700 mb-2">Label/Name</label>
-            <input 
-              type="text" 
-              id="name" 
-              v-model="form.name" 
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-text" 
-              placeholder="e.g. Kampala Office"
-              required
-            >
+    <div ref="formCard" class="card mb-8 scroll-mt-24">
+      <div class="card-header">
+        <h2 class="text-lg font-bold text-gray-900">{{ editingContact ? 'Edit Contact Channel' : 'Add Contact Channel' }}</h2>
+      </div>
+      <div class="card-body">
+        <form @submit.prevent="saveContact">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="name" class="form-label">Name</label>
+              <input type="text" id="name" v-model="form.name" class="form-input" placeholder="e.g., WhatsApp" required>
+            </div>
+            <div>
+              <label for="value" class="form-label">Value</label>
+              <input type="text" id="value" v-model="form.value" class="form-input" placeholder="e.g., 0800-100-200" required>
+            </div>
           </div>
-          <div>
-            <label for="value" class="block text-sm font-medium text-gray-700 mb-2">Value (Phone/Email/Link)</label>
-            <input 
-              type="text" 
-              id="value" 
-              v-model="form.value" 
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-text" 
-              placeholder="e.g. +256..."
-              required
-            >
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label for="type" class="form-label">Type</label>
+              <select id="type" v-model="form.type" class="form-select" required>
+                <option value="phone">Phone Number</option>
+                <option value="email">Email Address</option>
+                <option value="location">Physical Location</option>
+                <option value="social">Social Media Link</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="icon" class="form-label">Icon</label>
+              <select id="icon" v-model="form.icon" class="form-select">
+                <option value="">— Select an icon —</option>
+                <option v-for="opt in iconOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              </select>
+              <p class="mt-1 text-xs text-gray-400">Pick the icon shown next to this channel on the public contact page.</p>
+            </div>
           </div>
-          <div>
-            <label for="type" class="block text-sm font-medium text-gray-700 mb-2">Type</label>
-            <select 
-              id="type" 
-              v-model="form.type" 
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer" 
-              required
-            >
-              <option value="phone">Phone Number</option>
-              <option value="email">Email Address</option>
-              <option value="location">Physical Location</option>
-              <option value="social">Social Media Link</option>
-              <option value="other">Other</option>
-            </select>
+          <div class="mt-4">
+            <label for="description" class="form-label">Description <span class="font-normal text-gray-400">(shown on the contact page card)</span></label>
+            <textarea id="description" v-model="form.description" rows="2" class="form-input" placeholder="e.g., Free, confidential hotline available 24/7"></textarea>
           </div>
-          <div>
-            <label for="icon" class="block text-sm font-medium text-gray-700 mb-2">Icon (Heroicon name)</label>
-            <input 
-              type="text" 
-              id="icon" 
-              v-model="form.icon" 
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-text" 
-              placeholder="e.g. PhoneIcon, EnvelopeIcon"
-            >
+          <div class="mt-4">
+            <label class="form-label">Additional values <span class="font-normal text-gray-400">(e.g. email 2, email 3)</span></label>
+            <div v-for="(value, index) in form.extra_values" :key="index" class="flex items-center space-x-2 mt-1">
+              <input v-model="form.extra_values[index]" type="text" class="form-input flex-1" placeholder="e.g., info2@example.com">
+              <button type="button" @click="removeExtraValue(index)" class="text-red-600 hover:text-red-800 px-2" title="Remove">&times;</button>
+            </div>
+            <button type="button" @click="addExtraValue" class="text-[#009EDB] hover:text-[#0086bd] text-sm mt-2">
+              + Add another
+            </button>
           </div>
-          <div>
-            <label for="order" class="block text-sm font-medium text-gray-700 mb-2">Display Order</label>
-            <input 
-              type="number" 
-              id="order" 
-              v-model="form.order" 
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-text" 
-              required
-            >
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label for="order" class="form-label">Order</label>
+              <input type="number" id="order" v-model="form.order" class="form-input" placeholder="0" required>
+            </div>
+            <div class="flex items-center pt-8">
+              <input type="checkbox" id="is_visible" v-model="form.is_visible" class="h-4 w-4 rounded border-gray-300 text-[#009EDB] focus:ring-[#009EDB]">
+              <label for="is_visible" class="ml-2 block text-sm font-medium text-gray-700">Visible on the public site</label>
+            </div>
           </div>
-          <div class="flex items-center mt-8">
-            <input 
-              type="checkbox" 
-              id="is_visible" 
-              v-model="form.is_visible" 
-              class="h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
-            >
-            <label for="is_visible" class="ml-3 block text-sm font-medium text-gray-700 cursor-pointer">Show on website</label>
+          <div class="flex items-center gap-3 mt-6">
+            <button type="submit" class="btn-primary" :disabled="saving">
+              {{ saving ? 'Saving...' : editingContact ? 'Update Contact' : 'Create Contact' }}
+            </button>
+            <button type="button" @click="cancelEdit" v-if="editingContact" class="btn-outline">
+              Cancel
+            </button>
           </div>
-        </div>
-        
-        <div class="mt-8 flex justify-end gap-3">
-          <button 
-            v-if="editingContact"
-            type="button" 
-            @click="cancelEdit" 
-            class="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium"
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:opacity-50"
-            :disabled="saving"
-          >
-            {{ saving ? 'Saving...' : (editingContact ? 'Update Item' : 'Add Item') }}
-          </button>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
 
     <!-- Contact List -->
-    <div class="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
-      <div class="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center">
-        <h2 class="text-lg font-bold text-gray-900">Registered Contact Items</h2>
-        <span class="text-xs font-medium px-2 py-1 bg-gray-200 text-gray-600 rounded-full">{{ contacts.length }} Items</span>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="text-lg font-bold text-gray-900">Existing Contact Channels</h2>
       </div>
-      
-      <div v-if="loading" class="p-12 text-center text-gray-500 italic">
-        Loading contacts...
-      </div>
-      <div v-else-if="contacts.length === 0" class="p-12 text-center text-gray-500 italic">
-        No additional contact items found.
-      </div>
+      <LoadingState v-if="loading" message="Loading contacts..." />
+      <EmptyState
+        v-else-if="contacts.length === 0"
+        :icon="PhoneIcon"
+        title="No contact channels yet"
+        message="Add your first contact channel using the form above."
+      />
       <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50">
+        <table class="min-w-full">
+          <thead class="table-header">
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Label</th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Value</th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Type</th>
-              <th scope="col" class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Order</th>
-              <th scope="col" class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Status</th>
-              <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Actions</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Name</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Value</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Description</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Type</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Icon</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Order</th>
+              <th class="table-cell text-left text-xs font-bold uppercase tracking-wider">Visible</th>
+              <th class="table-cell text-right text-xs font-bold uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
-          <tbody class="bg-white divide-y divide-gray-200">
-            <tr v-for="contact in sortedContacts" :key="contact.id" class="hover:bg-gray-50 transition-colors">
-              <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">{{ contact.name }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ contact.value }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 capitalize">
-                <span class="px-2 py-1 bg-gray-100 rounded text-xs">{{ contact.type }}</span>
+          <tbody class="bg-white">
+            <tr v-for="contact in contacts" :key="contact.id" class="table-row">
+              <td class="table-cell font-semibold text-gray-900">{{ contact.name }}</td>
+              <td class="table-cell text-gray-500">
+                {{ contact.value }}
+                <span v-if="contact.extra_values?.length" class="text-gray-400"> + {{ contact.extra_values.length }} more</span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-center text-gray-500">{{ contact.order }}</td>
-              <td class="px-6 py-4 whitespace-nowrap text-center">
-                <span :class="{'bg-green-100 text-green-700': contact.is_visible, 'bg-red-100 text-red-700': !contact.is_visible}" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider">
+              <td class="table-cell text-gray-500 max-w-xs truncate" :title="contact.description">{{ contact.description || '—' }}</td>
+              <td class="table-cell text-gray-500 capitalize">{{ contact.type }}</td>
+              <td class="table-cell text-gray-500">{{ contact.icon || '—' }}</td>
+              <td class="table-cell text-gray-500">{{ contact.order }}</td>
+              <td class="table-cell">
+                <span class="inline-flex px-2.5 py-0.5 text-xs font-semibold rounded-full" :class="contact.is_visible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
                   {{ contact.is_visible ? 'Visible' : 'Hidden' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <div class="flex items-center justify-end gap-3">
-                  <button @click="editContact(contact)" class="text-blue-600 hover:text-blue-900 font-bold transition-colors">Edit</button>
-                  <button @click="deleteContact(contact.id)" class="text-red-500 hover:text-red-700 font-bold transition-colors">Delete</button>
+              <td class="table-cell text-right">
+                <div class="flex items-center justify-end gap-2">
+                  <button @click="editContact(contact)" class="p-2 text-gray-400 hover:text-[#009EDB] hover:bg-blue-50 rounded-full transition-all" title="Edit">
+                    <PencilIcon class="h-4 w-4" />
+                  </button>
+                  <button @click="deleteContact(contact.id)" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full transition-all" title="Delete">
+                    <TrashIcon class="h-4 w-4" />
+                  </button>
                 </div>
               </td>
             </tr>
@@ -146,35 +134,54 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { api } from '@/utils/api';
+import { ref, onMounted } from 'vue';
 import { useToast } from 'vue-toastification';
+import { api } from '@/utils/api';
+import { apiErrorMessage } from '@/utils/filters';
+import { LoadingState, EmptyState } from '@/components/admin';
+import { PencilIcon, TrashIcon, PhoneIcon } from '@heroicons/vue/24/outline';
 
 const toast = useToast();
 const contacts = ref([]);
+const formCard = ref(null);
 const loading = ref(true);
 const saving = ref(false);
-const editingContact = ref(null);
 
+// Only these icon tokens are recognised by the public contact page's getIcon()
+// mapping (ContactPage.vue). Offering them as a dropdown prevents admins from
+// typing an unsupported value that would silently fall back to the phone icon.
+const iconOptions = [
+  { value: 'phone', label: 'Phone' },
+  { value: 'envelope', label: 'Email' },
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'message-square', label: 'SMS / Message' },
+  { value: 'send', label: 'Send / SMS' },
+  { value: 'globe', label: 'Website / Portal' },
+  { value: 'map-pin', label: 'Location' },
+  { value: 'facebook', label: 'Facebook' },
+  { value: 'twitter', label: 'X (Twitter)' },
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'youtube', label: 'YouTube' },
+  { value: 'video', label: 'TikTok / Video' },
+];
 const form = ref({
   name: '',
   value: '',
   type: 'phone',
   icon: '',
+  description: '',
   order: 0,
   is_visible: true,
+  extra_values: [],
 });
-
-const sortedContacts = computed(() => {
-  return [...contacts.value].sort((a, b) => a.order - b.order);
-});
+const editingContact = ref(null); // Stores the contact being edited
 
 const fetchContacts = async () => {
   loading.value = true;
   try {
-    // Note: We need to make sure this endpoint exists in our api settings
-    const response = await api.get('/content/contacts/');
-    contacts.value = response.data;
+    const response = await api.contacts.list();
+    // Endpoint has pagination disabled, so the payload is a plain array.
+    contacts.value = Array.isArray(response.data) ? response.data : (response.data?.results || []);
   } catch (error) {
     console.error('Error fetching contact items:', error);
     toast.error('Failed to load contact items');
@@ -186,18 +193,22 @@ const fetchContacts = async () => {
 const saveContact = async () => {
   saving.value = true;
   try {
+    const payload = {
+      ...form.value,
+      extra_values: (form.value.extra_values || []).map(v => v.trim()).filter(Boolean),
+    };
     if (editingContact.value) {
-      await api.put(`/content/contacts/${editingContact.value.id}/`, form.value);
-      toast.success('Contact item updated!');
+      await api.contacts.update(editingContact.value.id, payload);
+      toast.success('Contact updated successfully');
     } else {
-      await api.post('/content/contacts/', form.value);
-      toast.success('New contact item added!');
+      await api.contacts.create(payload);
+      toast.success('Contact created successfully');
     }
-    resetForm();
-    await fetchContacts();
+    cancelEdit();
+    await fetchContacts(); // Refresh the list
   } catch (error) {
     console.error('Error saving contact item:', error);
-    toast.error('Failed to save contact item');
+    toast.error(apiErrorMessage(error, 'Failed to save contact item'));
   } finally {
     saving.value = false;
   }
@@ -205,8 +216,16 @@ const saveContact = async () => {
 
 const editContact = (contact) => {
   editingContact.value = contact;
-  form.value = { ...contact };
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  form.value = { ...contact, extra_values: contact.extra_values?.length ? [...contact.extra_values] : [] };
+  formCard.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const addExtraValue = () => {
+  form.value.extra_values.push('');
+};
+
+const removeExtraValue = (index) => {
+  form.value.extra_values.splice(index, 1);
 };
 
 const cancelEdit = () => {
@@ -217,9 +236,9 @@ const cancelEdit = () => {
 const deleteContact = async (id) => {
   if (confirm('Are you sure you want to delete this contact item?')) {
     try {
-      await api.delete(`/content/contacts/${id}/`);
-      toast.success('Contact item deleted');
-      await fetchContacts();
+      await api.contacts.delete(id);
+      toast.success('Contact deleted successfully');
+      await fetchContacts(); // Refresh the list
     } catch (error) {
       console.error('Error deleting contact item:', error);
       toast.error('Failed to delete contact item');
@@ -233,10 +252,11 @@ const resetForm = () => {
     value: '',
     type: 'phone',
     icon: '',
+    description: '',
     order: 0,
     is_visible: true,
+    extra_values: [],
   };
-  editingContact.value = null;
 };
 
 onMounted(fetchContacts);

@@ -18,7 +18,10 @@ django.setup()
 from django.contrib.auth import get_user_model
 
 def populate_admin():
+    from users.models import Role
+
     User = get_user_model()
+    admin_role = Role.objects.get(slug='admin')
 
     if not User.objects.filter(username='admin').exists():
         admin_user = User.objects.create_superuser(
@@ -27,7 +30,7 @@ def populate_admin():
             password='starten1@'
         )
         # Explicitly set ADMIN role
-        admin_user.role = 'ADMIN'
+        admin_user.role = admin_role
         admin_user.save()
         print('✅ Admin user created successfully!')
         print('Username: admin')
@@ -37,8 +40,8 @@ def populate_admin():
     else:
         # Update existing admin to have ADMIN role
         admin_user = User.objects.get(username='admin')
-        if admin_user.role != 'ADMIN':
-            admin_user.role = 'ADMIN'
+        if admin_user.role != admin_role:
+            admin_user.role = admin_role
             admin_user.is_superuser = True
             admin_user.is_staff = True
             admin_user.save()
@@ -57,7 +60,7 @@ def populate_admin():
         )
         tony.first_name = 'Tony'
         tony.last_name = 'Micheal'
-        tony.role = 'ADMIN'
+        tony.role = admin_role
         tony.save()
         print('✅ User Tony Micheal created successfully!')
         print('Username: tony')
