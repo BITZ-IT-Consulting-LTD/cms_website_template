@@ -247,6 +247,16 @@ OPENCHS_API_URL = config('OPENCHS_API_URL', default='')  # ends in /helpline/api
 OPENCHS_USERNAME = config('OPENCHS_USERNAME', default='')
 OPENCHS_PASSWORD = config('OPENCHS_PASSWORD', default='')
 OPENCHS_CHANNEL = config('OPENCHS_CHANNEL', default='WEBSITE')
+# How the helpline's HTTPS certificate is checked: true (default), false (skip
+# the check, e.g. a self-signed certificate on the internal network), or the
+# path to the helpline's certificate file, which keeps the check on.
+_openchs_verify = config('OPENCHS_VERIFY_SSL', default='true').strip()
+if _openchs_verify.lower() in ('false', '0', 'no', 'off'):
+    OPENCHS_VERIFY_SSL = False
+elif _openchs_verify.lower() in ('true', '1', 'yes', 'on', ''):
+    OPENCHS_VERIFY_SSL = True
+else:
+    OPENCHS_VERIFY_SSL = _openchs_verify
 
 # Encryption for sensitive report data
 ENCRYPTION_KEY = config('ENCRYPTION_KEY', default='')

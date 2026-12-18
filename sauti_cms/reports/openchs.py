@@ -29,6 +29,19 @@ from .models import Report
 logger = logging.getLogger(__name__)
 
 TIMEOUT = (5, 20)  # connect, read
+
+if settings.OPENCHS_VERIFY_SSL is False:
+    # Chosen on purpose in the settings; without this every send logs a warning.
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+
+def reach_error(e):
+    """Says why the helpline could not be reached, without any report details."""
+    if isinstance(e, requests.exceptions.SSLError):
+        return ('Could not reach the helpline: its security certificate was not accepted '
+                '(set OPENCHS_VERIFY_SSL)')
+    return f'Could not reach the helpline ({type(e).__name__})'
 MAX_WAIT_MINUTES = 60
 # A send still running after this long is taken to have died with its process.
 IN_PROGRESS_FOR = timedelta(minutes=2)
@@ -153,11 +166,11 @@ def _call(method, **kwargs):
             method, f"{settings.OPENCHS_API_URL.rstrip('/')}/{path}",
             auth=(settings.OPENCHS_USERNAME, settings.OPENCHS_PASSWORD),
             headers={'Accept': 'application/json'},
-            timeout=TIMEOUT, allow_redirects=False, **kwargs,
+            timeout=TIMEOUT, allow_redirects=False, verify=settings.OPENCHS_VERIFY_SSL, **kwargs,
         )
     except requests.RequestException as e:
         # Only the kind of failure: the message itself can hold case details.
-        raise HelplineError(f'Could not reach the helpline ({type(e).__name__})') from e
+        raise HelplineError(reach_error(e)) from e
     if response.status_code not in (200, 201):
         reason = ''
         try:

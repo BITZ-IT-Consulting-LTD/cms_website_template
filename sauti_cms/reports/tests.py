@@ -224,6 +224,19 @@ class HelplineTests(APITestCase):
         self.submit(description='\u0645\u0633\u0627\u0639\u062f\u0629')
         self.assertIn('\u0645\u0633\u0627\u0639\u062f\u0629', self.sent_text())
 
+    def test_certificate_problem_is_named_and_setting_is_used(self):
+        self.request.side_effect = requests.exceptions.SSLError('secret details')
+        self.assertEqual(self.submit().status_code, 201)
+        report = Report.objects.get()
+        self.assertEqual(report.helpline_status, 'PENDING')
+        self.assertIn('security certificate', report.helpline_error)
+        self.assertNotIn('secret', report.helpline_error)
+        self.assertIs(self.request.call_args.kwargs['verify'], True)
+        with self.settings(OPENCHS_VERIFY_SSL='/certs/helpline.pem'):
+            self.make_due()
+            openchs.send_due_reports()
+        self.assertEqual(self.request.call_args.kwargs['verify'], '/certs/helpline.pem')
+
     def test_helpline_down_keeps_the_report_and_retries(self):
         self.request.side_effect = requests.ConnectionError('secret details')
         self.assertEqual(self.submit().status_code, 201)

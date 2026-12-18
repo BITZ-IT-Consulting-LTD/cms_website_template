@@ -21,7 +21,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from .models import Report
-from .openchs import HelplineError, INCIDENT_TYPES, plain_text
+from .openchs import HelplineError, INCIDENT_TYPES, plain_text, reach_error
 
 TIMEOUT = (5, 10)  # connect, read
 CATEGORY_ROOT, AGE_ROOT, SEX_ROOT = '362557', '101', '120'
@@ -59,10 +59,10 @@ def _call(method, path, **kwargs):
             method, f"{settings.OPENCHS_API_URL.rstrip('/')}/{path}",
             auth=(settings.OPENCHS_USERNAME, settings.OPENCHS_PASSWORD),
             headers={'Accept': 'application/json'},
-            timeout=TIMEOUT, allow_redirects=False, **kwargs,
+            timeout=TIMEOUT, allow_redirects=False, verify=settings.OPENCHS_VERIFY_SSL, **kwargs,
         )
     except requests.RequestException as e:
-        raise HelplineError(f'Could not reach the helpline ({type(e).__name__})') from e
+        raise HelplineError(reach_error(e)) from e
     try:
         data = response.json()
     except ValueError:
