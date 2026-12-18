@@ -134,7 +134,13 @@ const getVideoFileUrl = (video) => {
     if (video.video_file.startsWith('http://') || video.video_file.startsWith('https://')) {
       return video.video_file
     }
-    // If it's a relative path, prepend the API URL
+    // The backend sends a site-relative path such as /sauti/media/videos/...,
+    // which already points at the file: putting the API prefix in front of it
+    // gives an address that does not exist.
+    if (video.video_file.startsWith('/')) {
+      return video.video_file
+    }
+    // Any other relative path: prepend the API URL
     const apiUrl = import.meta.env.VITE_API_URL || '/api'
     // Remove leading slash if present to avoid double slashes
     const path = video.video_file.startsWith('/') ? video.video_file.slice(1) : video.video_file

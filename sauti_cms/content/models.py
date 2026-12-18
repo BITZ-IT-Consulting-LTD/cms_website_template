@@ -1,6 +1,6 @@
 from django.db import models
 
-from imaging.derivatives import THUMBNAIL_SIZE, sync_image_derivatives
+from imaging.derivatives import MEDIUM_SIZE, THUMBNAIL_SIZE, sync_image_derivatives
 
 
 class SiteContent(models.Model):
@@ -327,6 +327,14 @@ class WhoWeAreImage(models.Model):
         upload_to='who_we_are/',
         help_text="Image to display in this grid position (recommended: 800x600px)"
     )
+    # Web-size copy shown on the site, so a large upload is never sent to visitors.
+    image_medium = models.ImageField(
+        upload_to='who_we_are/medium/',
+        blank=True,
+        null=True,
+        editable=False,
+        help_text="Auto-generated web-size copy of image"
+    )
     alt_text = models.CharField(
         max_length=200,
         blank=True,
@@ -362,6 +370,12 @@ class WhoWeAreImage(models.Model):
     def __str__(self):
         return f"{self.get_position_display()} - {self.title}"
 
+    def save(self, *args, **kwargs):
+        sync_image_derivatives(self, [
+            ('image', 'image_medium', MEDIUM_SIZE),
+        ], update_fields=kwargs.get('update_fields'))
+        super().save(*args, **kwargs)
+
 
 class OperationsImage(models.Model):
     """Images for the Operations page sections."""
@@ -393,6 +407,14 @@ class OperationsImage(models.Model):
     image = models.ImageField(
         upload_to='operations/',
         help_text="Image to display (recommended: 800x600px for services, 400x500px for journey)"
+    )
+    # Web-size copy shown on the site, so a large upload is never sent to visitors.
+    image_medium = models.ImageField(
+        upload_to='operations/medium/',
+        blank=True,
+        null=True,
+        editable=False,
+        help_text="Auto-generated web-size copy of image"
     )
     alt_text = models.CharField(
         max_length=200,
@@ -428,3 +450,9 @@ class OperationsImage(models.Model):
 
     def __str__(self):
         return f"{self.get_position_display()} - {self.title}"
+
+    def save(self, *args, **kwargs):
+        sync_image_derivatives(self, [
+            ('image', 'image_medium', MEDIUM_SIZE),
+        ], update_fields=kwargs.get('update_fields'))
+        super().save(*args, **kwargs)

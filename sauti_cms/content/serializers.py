@@ -124,12 +124,14 @@ class WhoWeAreImageSerializer(serializers.ModelSerializer):
         return obj.get_position_display()
 
     def get_image_url(self, obj):
-        """Return relative URL for image field (frontend proxy handles it)"""
-        if obj.image:
+        """Relative URL of the web-size copy, or the original before one exists."""
+        for field in (obj.image_medium, obj.image):
+            if not field:
+                continue
             try:
-                return obj.image.url
+                return field.url
             except (ValueError, AttributeError):
-                return None
+                continue
         return None
 
 
@@ -147,10 +149,12 @@ class OperationsImageSerializer(serializers.ModelSerializer):
         return obj.get_position_display()
 
     def get_image_url(self, obj):
-        """Return relative URL for image field (frontend proxy handles it)"""
-        if obj.image:
+        """Relative URL of the web-size copy, or the original before one exists."""
+        for field in (obj.image_medium, obj.image):
+            if not field:
+                continue
             try:
-                return obj.image.url
+                return field.url
             except (ValueError, AttributeError):
-                return None
+                continue
         return None

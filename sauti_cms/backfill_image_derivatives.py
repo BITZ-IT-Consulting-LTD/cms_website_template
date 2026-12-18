@@ -23,7 +23,7 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "cms.settings")
 django.setup()
 
-from content.models import TeamMember  # noqa: E402
+from content.models import OperationsImage, TeamMember, WhoWeAreImage  # noqa: E402
 from partners.models import Partner  # noqa: E402
 from posts.models import Post, PostImage  # noqa: E402
 from videos.models import Video  # noqa: E402
@@ -89,10 +89,32 @@ def backfill_videos():
     print(f"Videos: checked, {updated} row(s) updated")
 
 
+def backfill_operations_images():
+    updated = 0
+    for image in OperationsImage.objects.exclude(image=''):
+        if image.image_medium:
+            continue
+        image.save()
+        updated += 1
+    print(f"OperationsImages: checked, {updated} row(s) updated")
+
+
+def backfill_who_we_are_images():
+    updated = 0
+    for image in WhoWeAreImage.objects.exclude(image=''):
+        if image.image_medium:
+            continue
+        image.save()
+        updated += 1
+    print(f"WhoWeAreImages: checked, {updated} row(s) updated")
+
+
 if __name__ == "__main__":
     backfill_posts()
     backfill_post_images()
     backfill_partners()
     backfill_team_members()
     backfill_videos()
+    backfill_operations_images()
+    backfill_who_we_are_images()
     print("Done.")
