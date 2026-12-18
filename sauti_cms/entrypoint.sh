@@ -63,6 +63,9 @@ python manage.py populate_faqs
 echo "Running help services population (only when there are none)..."
 python manage.py populate_help_services
 
+echo "Making web-size copies of images that do not have one yet (skips the rest)..."
+python /app/backfill_image_derivatives.py || echo "Image copies could not all be made; the originals are shown meanwhile."
+
 echo "Creating cache table..."
 python manage.py createcachetable
 
