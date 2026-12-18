@@ -3,8 +3,8 @@
     <!-- Logo -->
     <div class="h-48 bg-neutral-offwhite flex items-center justify-center p-8">
       <img
-        v-if="partner.logo"
-        :src="partner.logo"
+        v-if="partner.logo_thumbnail_url || partner.logo_url || partner.logo"
+        :src="partner.logo_thumbnail_url || partner.logo_url || partner.logo"
         :alt="partner.name"
         class="max-h-full max-w-full object-contain"
         @error="handleImageError"
