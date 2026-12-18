@@ -10,7 +10,7 @@ from resources.models import Resource
 from faqs.models import FAQ
 from partners.models import Partner
 from reports.models import Report
-from .sauti_helpline_client import get_helpline_client
+from .sauti_helpline_client import CASE_TYPES, PERIODS, get_helpline_client
 
 
 class DashboardStatsView(APIView):
@@ -43,9 +43,21 @@ class DashboardStatsView(APIView):
         # Reports (if user has access)
         total_reports = 0
         pending_reports = 0
-        if request.user.is_staff:
-            total_reports = Report.objects.count()
-            pending_reports = Report.objects.filter(status='PENDING').count()
+        resolved_reports = 0
+        # Gate on the same permission as the Reports screen. `is_staff` is only
+        # Django-admin access, which CMS roles don't set, so editors saw zeros.
+        can_view_reports = request.user.has_permission('manage_reports')
+        if can_view_reports:
+            counts = Report.objects.aggregate(
+                total=Count('id'),
+                pending=Count('id', filter=Q(status=Report.Status.PENDING)),
+                resolved=Count('id', filter=Q(
+                    status__in=[Report.Status.RESOLVED, Report.Status.CLOSED]
+                )),
+            )
+            total_reports = counts['total']
+            pending_reports = counts['pending']
+            resolved_reports = counts['resolved']
         
         # Popular content
         popular_posts = Post.objects.filter(status='PUBLISHED').order_by('-views_count')[:5]
@@ -77,7 +89,9 @@ class DashboardStatsView(APIView):
             },
             'reports': {
                 'total': total_reports,
-                'pending': pending_reports
+                'pending': pending_reports,
+                'resolved': resolved_reports,
+                'can_view': can_view_reports,
             },
             'activity': {
                 'recent_posts': recent_posts,
@@ -217,34 +231,23 @@ class HelplineChartsView(APIView):
 
     def get(self, request):
         """
-        GET /api/dashboard/helpline-charts/
+        GET /api/dashboard/helpline-charts/?period=year&case_type=abuse
 
-        Query Parameters:
-            - period: Period filter (optional)
-                - 'all': All time (default)
-                - 'year': This year
-                - 'month': This month
-                - 'week': This week
+        - period: month, last_month, quarter (last 3 months), half (last 6
+          months), year, last_year, all (default)
+        - case_type: abuse, counselling, information, other, all (default)
 
-        Returns chart data for:
-            - Cases by gender (dimension-focused)
-            - Cases by region (dimension-focused)
-            - Cases by age group (dimension-focused)
-            - Cases by district (dimension-focused)
+        Returns cases by main category, plus cases by gender, region, age group
+        and district limited to the chosen case type.
         """
-        # Get period parameter (the Sauti API uses session-based filtering)
         period = request.query_params.get('period', 'all')
+        case_type = request.query_params.get('case_type', 'all')
+        if period not in PERIODS:
+            return Response({'detail': f'Unknown period. Use one of: {", ".join(PERIODS)}.'}, status=400)
+        if case_type != 'all' and case_type not in CASE_TYPES:
+            return Response({'detail': f'Unknown case_type. Use one of: all, {", ".join(CASE_TYPES)}.'}, status=400)
 
-        client = get_helpline_client()
-        charts = client.fetch_chart_data(period=period)
-
+        charts = get_helpline_client().fetch_chart_data(period=period, case_type=case_type)
         if charts is None:
-            return Response({
-                'categoryBySex': {'labels': [], 'datasets': []},
-                'categoryByRegion': {'labels': [], 'datasets': []},
-                'categoryByAgeGroup': {'labels': [], 'datasets': []},
-                'categoryByDistrict': {'labels': [], 'datasets': []},
-                'error': 'Unable to fetch chart data at this time'
-            }, status=503)
-
+            return Response({'error': 'Unable to fetch chart data at this time'}, status=503)
         return Response(charts)

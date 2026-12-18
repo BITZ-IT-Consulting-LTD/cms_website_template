@@ -6,7 +6,7 @@
       <div class="container-custom hero-content-wrapper">
         <div class="hero-text">
           <h1 class="hero-title">
-            {{ titlePrefix }} <span class="text-accent-yellow">{{ titleHighlight }}</span>
+            {{ headingLead(titlePrefix, titleHighlight) }} <span class="text-accent-yellow">{{ titleHighlight }}</span>
           </h1>
           <p class="hero-subtitle">{{ subtitle }}</p>
         </div>
@@ -145,6 +145,7 @@
 </template>
 
 <script setup>
+import { headingLead } from '@/utils/headings'
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import BlogCard from '@/components/blog/BlogCard.vue'
@@ -259,6 +260,9 @@ async function fetchCategories() {
   }
 }
 
+// What the API returns per page
+const PAGE_SIZE = 20
+
 async function fetchFilteredPosts() {
   loading.value = true
 
@@ -282,7 +286,7 @@ async function fetchFilteredPosts() {
     posts.value = Array.isArray(data) ? data : []
 
     if (response.count) {
-      totalPages.value = Math.ceil(response.count / 12)
+      totalPages.value = Math.ceil(response.count / PAGE_SIZE)
     } else {
       totalPages.value = 1
     }

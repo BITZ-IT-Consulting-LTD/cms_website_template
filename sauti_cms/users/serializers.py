@@ -50,11 +50,11 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'role', 'role_detail', 'phone_number', 'organization', 'is_active',
-            'is_superuser', 'is_admin', 'permissions', 'created_at', 'updated_at'
+            'is_superuser', 'is_admin', 'permissions', 'last_login', 'created_at', 'updated_at'
         ]
         # is_superuser is exposed read-only so the admin UI can badge the
         # protected super-admin account; it can't be granted via the API.
-        read_only_fields = ['id', 'is_superuser', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'is_superuser', 'last_login', 'created_at', 'updated_at']
 
     def get_permissions(self, obj):
         if obj.is_superuser:

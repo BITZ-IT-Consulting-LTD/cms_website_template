@@ -1,19 +1,23 @@
 from datetime import datetime
 
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status, serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied
-from django.core.mail import send_mail
-from django.conf import settings
+from django.db import DatabaseError, transaction
+from . import openchs, openchs_cases
 from .models import Report, ReportFollowUp
 from .serializers import (
     ReportCreateSerializer, ReportListSerializer, ReportDetailSerializer,
-    ReportUpdateSerializer, ReportFollowUpCreateSerializer
+    ReportUpdateSerializer, ReportFollowUpCreateSerializer, HelplineCaseSerializer
 )
 from .exports import generate_report_pdf, write_reports_csv
+from .notifications import (
+    notify_escalated, notify_new_report, run_after_commit, users_with_permission,
+)
 
 
 def _parse_export_date(value):
@@ -79,21 +83,20 @@ class ReportCreateView(generics.CreateAPIView):
         ip_address = self.get_client_ip(request)
         user_agent = request.META.get('HTTP_USER_AGENT', '')
         
+
+        to_helpline = openchs.is_configured()
         report = serializer.save(
             ip_address=ip_address,
-            user_agent=user_agent
+            user_agent=user_agent,
+            helpline_status=Report.HelplineStatus.PENDING if to_helpline else '',
         )
         
-        # Send notification email to admins off the request path so
-        # submitting a report never blocks on a slow/unavailable SMTP server.
-        # The report is already saved above; email delivery is best-effort.
-        import threading
-        threading.Thread(
-            target=self.send_notification_email,
-            args=(report,),
-            daemon=True,
-        ).start()
-    
+        # Best-effort and off the request path: submitting a report never blocks
+        # on (or fails because of) a slow or unavailable mail server.
+        run_after_commit(notify_new_report, report)
+        if to_helpline:
+            run_after_commit(openchs.send_report, report.pk)
+
     def get_client_ip(self, request):
         """Get client IP address"""
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
@@ -103,50 +106,8 @@ class ReportCreateView(generics.CreateAPIView):
             ip = request.META.get('REMOTE_ADDR')
         return ip
     
-    def send_notification_email(self, report):
-        """Send email notification about new report"""
-        logger.info("Attempting to send notification email...")
-        try:
-            subject = f'New Report Submitted - {report.reference_number}'
-            message = f'''
-A new {report.get_category_display()} report has been submitted.
-
-Reference Number: {report.reference_number}
-Category: {report.get_category_display()}
-Anonymous: {report.is_anonymous}
-Location: {report.location or 'Not provided'}
-Submitted: {report.created_at.strftime('%Y-%m-%d %H:%M')}
-
-Please log in to the CMS to review this report.
-            '''
-            
-            # Send to staff users with email
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            admin_emails = User.objects.filter(
-                role__in=['ADMIN', 'EDITOR'],
-                is_active=True,
-                email__isnull=False
-            ).values_list('email', flat=True)
-            
-            if admin_emails:
-                send_mail(
-                    subject,
-                    message,
-                    settings.EMAIL_HOST_USER,
-                    list(admin_emails),
-                    fail_silently=True,
-                )
-                logger.info("Notification email sent successfully.")
-            else:
-                logger.warning("No admin emails found to send notification.")
-        except Exception as e:
-            # Log error but don't fail the request
-            logger.error(f"Failed to send notification email: {e}", exc_info=True)
-    
     def create(self, request, *args, **kwargs):
         try:
-            from django.db import transaction
             with transaction.atomic():
                 serializer = self.get_serializer(data=request.data)
                 if not serializer.is_valid():
@@ -228,48 +189,148 @@ class ReportDetailView(generics.RetrieveUpdateAPIView):
         return ReportDetailSerializer
 
     def perform_update(self, serializer):
-        from django.utils import timezone
-        
-        # Check for status changes
-        instance = self.get_object()
-        old_status = instance.status
-        
-        obj = serializer.save()
-        
-        if obj.status == Report.Status.ESCALATED and old_status != Report.Status.ESCALATED:
-            obj.escalated_at = timezone.now()
-            obj.save(update_fields=['escalated_at'])
-            logger.info(f"Report {obj.reference_number} escalated by {self.request.user}")
-            
-        if obj.status == Report.Status.FORWARDED and old_status != Report.Status.FORWARDED:
-            obj.forwarded_to_openchs_at = timezone.now()
-            obj.save(update_fields=['forwarded_to_openchs_at'])
-            logger.info(f"Report {obj.reference_number} forwarded to OpenCHS by {self.request.user}")
+        old_status = serializer.instance.status
+        status_note = serializer.validated_data.pop('status_note', '').strip()
+        user = self.request.user
 
-            # Push the case to OpenCHS off the request path so the admin's
-            # PATCH is never blocked. Forwarding is best-effort and must never
-            # break the status update if it fails.
-            import threading
-            from .openchs import forward_case_to_openchs
+        new_status = serializer.validated_data.get('status', old_status)
+        stamps = {}
+        if new_status != old_status:
+            now = timezone.now()
+            if new_status == Report.Status.ESCALATED:
+                stamps['escalated_at'] = now
+            elif new_status == Report.Status.FORWARDED:
+                stamps['forwarded_to_openchs_at'] = now
+            elif new_status == Report.Status.RESOLVED:
+                stamps['resolved_at'] = now
+            # Re-opening a case clears its resolved date; closing one keeps it.
+            if new_status not in (Report.Status.RESOLVED, Report.Status.CLOSED):
+                stamps['resolved_at'] = None
 
-            def _push_to_openchs(report_obj):
-                try:
-                    remote_id = forward_case_to_openchs(report_obj)
-                    if remote_id and not report_obj.openchs_case_id:
-                        report_obj.openchs_case_id = remote_id
-                        report_obj.save(update_fields=['openchs_case_id'])
-                except Exception as e:
-                    logger.error(
-                        f"OpenCHS forwarding thread failed for "
-                        f"{report_obj.reference_number}: {e}",
-                        exc_info=True,
-                    )
+        with transaction.atomic():
+            obj = serializer.save(**stamps)
+            if status_note:
+                ReportFollowUp.objects.create(
+                    report=obj, action_taken=status_note, created_by=user
+                )
 
-            threading.Thread(
-                target=_push_to_openchs,
-                args=(obj,),
-                daemon=True,
-            ).start()
+            if new_status == old_status:
+                return
+
+            logger.info(
+                f"Report {obj.reference_number} moved from {old_status} to {new_status} by {user.username}"
+            )
+            if new_status == Report.Status.ESCALATED:
+                run_after_commit(notify_escalated, obj, user.get_full_name() or user.username)
+            elif new_status == Report.Status.FORWARDED:
+                # Best-effort: never blocks or breaks the status update.
+                # Reports already on the helpline are not sent a second time.
+                if openchs.is_configured():
+                    openchs.queue_report(obj.pk)
+                    run_after_commit(openchs.send_report, obj.pk)
+
+
+class HelplineCaseView(APIView):
+    """
+    GET  /api/reports/<id>/helpline-case/ - the helpline's choices for the form.
+    POST /api/reports/<id>/helpline-case/ - open a case on the helpline.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if not request.user.has_permission('manage_reports'):
+            raise PermissionDenied("Only Editors and Admins can create cases.")
+
+    @staticmethod
+    def problem(message, code=status.HTTP_502_BAD_GATEWAY):
+        return Response({'detail': message}, status=code)
+
+    def get(self, request, pk):
+        report = get_object_or_404(Report, pk=pk)
+        if not openchs.is_configured():
+            return self.problem('The CMS is not connected to the helpline.', 409)
+        try:
+            return Response(openchs_cases.form_options(report))
+        except openchs.HelplineError as e:
+            return self.problem(str(e))
+
+    def post(self, request, pk):
+        report = get_object_or_404(Report, pk=pk)
+        if not openchs.is_configured():
+            return self.problem('The CMS is not connected to the helpline.', 409)
+        form = HelplineCaseSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        choices = form.validated_data
+        try:
+            category = openchs_cases.category_name(choices['category_id'])
+            locations = openchs_cases.location_options(report)[0] if choices['location_id'] else []
+        except openchs.HelplineError as e:
+            return self.problem(str(e))
+        if not category:
+            raise serializers.ValidationError({'category_id': 'Choose one of the listed categories.'})
+        if choices['location_id'] and choices['location_id'] not in {o['id'] for o in locations}:
+            raise serializers.ValidationError({'location_id': 'Choose one of the listed locations.'})
+
+        # The row stays locked while the helpline answers, so two people
+        # pressing the button together cannot open two cases.
+        with transaction.atomic():
+            try:
+                with transaction.atomic():
+                    report = Report.objects.select_for_update(nowait=True).get(pk=pk)
+            except DatabaseError:
+                return self.problem('Someone is already creating this case. Refresh the page in a moment.', 409)
+            if report.status == Report.Status.CLOSED:
+                return self.problem('This report is closed. Change its status first.', 409)
+            if report.openchs_case_id:
+                return self.problem(f'This report already has helpline case {report.openchs_case_id}.', 409)
+
+            found = {}
+            try:
+                case_id, is_new = openchs_cases.create_case(
+                    report, on_case=lambda case_id: found.update(id=case_id), **choices
+                )
+            except Exception as e:
+                # Returned, not raised, so nothing is left half-recorded here.
+                # The next attempt finds the same case by our reference number.
+                reason = str(e) if isinstance(e, openchs.HelplineError) else 'Something went wrong.'
+                logger.error('Helpline case for %s not completed: %s', report.reference_number,
+                             reason if isinstance(e, openchs.HelplineError) else type(e).__name__)
+                if found:
+                    reason = (f'Case {found["id"]} was created, but not everyone in the report was added to it. '
+                              f'Press Create Case again to finish; it will not create a second case. {reason}')
+                return self.problem(reason)
+
+            report.openchs_case_id = case_id
+            report.status = Report.Status.FORWARDED
+            report.forwarded_to_openchs_at = timezone.now()
+            report.resolved_at = None
+            report.save()
+            ReportFollowUp.objects.create(
+                report=report, created_by=request.user,
+                action_taken=(
+                    f'Created helpline case {case_id} ({category}).' if is_new
+                    else f'Linked to helpline case {case_id}, which was already open for this report.'
+                ),
+            )
+        logger.info('Report %s is helpline case %s, by %s', report.reference_number, case_id, request.user.username)
+        return Response({'case_id': case_id, 'created': is_new}, status=201 if is_new else 200)
+
+
+class ReportAssigneeListView(APIView):
+    """
+    GET /api/reports/assignees/ - people a case can be assigned to, i.e. active
+    users who can manage reports. Names only, and open to every case manager:
+    the full users list needs the separate 'manage_users' permission.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if not request.user.has_permission('manage_reports'):
+            raise PermissionDenied("Only Editors and Admins can view reports.")
+        users = users_with_permission('manage_reports')
+        people = [{'id': u.id, 'name': u.get_full_name() or u.username} for u in users]
+        return Response(sorted(people, key=lambda p: p['name'].lower()))
 
 
 class ReportExportPDFView(APIView):
@@ -393,7 +454,8 @@ class ReportFollowUpCreateView(generics.CreateAPIView):
     def perform_create(self, serializer):
         if not self.request.user.has_permission('manage_reports'):
             raise PermissionDenied("Only Editors and Admins can add follow-ups.")
-        serializer.save(created_by=self.request.user)
+        report = get_object_or_404(Report, pk=self.kwargs['report_id'])
+        serializer.save(report=report, created_by=self.request.user)
 
 
 class PublicReportStatsView(generics.GenericAPIView):

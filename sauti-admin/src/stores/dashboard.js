@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '@/utils/api'
+import { useAuthStore } from '@/stores/auth'
 
 const STATS_TTL = 2 * 60 * 1000 // 2 minutes
 const CONTENT_TTL = 1 * 60 * 1000 // 1 minute
@@ -12,18 +13,7 @@ function isCacheFresh(timestamp, ttl) {
 
 export const useDashboardStore = defineStore('dashboard', () => {
   // State
-  const stats = ref({
-    content: {
-      posts: { total: 0, published: 0, draft: 0, recent: 0 },
-      videos: { total: 0, published: 0, recent: 0 },
-      resources: { total: 0, recent: 0 },
-      faqs: { total: 0 },
-      partners: { total: 0 }
-    },
-    reports: { total: 0, pending: 0 },
-    activity: { recent_posts: 0, recent_videos: 0, recent_resources: 0 }
-  })
-
+  const stats = ref(null) // null until loaded, so "unknown" is never shown as 0
   const contentList = ref([])
   const topContent = ref([])
   const loading = ref(false)
@@ -37,10 +27,21 @@ export const useDashboardStore = defineStore('dashboard', () => {
   let fetchingStatsPromise = null
   let fetchingContentPromise = null
 
+  // The cache outlives a logout; never show one person's figures to the next.
+  const cachedForUser = ref(null)
+  function dropOtherUsersCache() {
+    const userId = useAuthStore().user?.id ?? null
+    if (cachedForUser.value === userId) return
+    cachedForUser.value = userId
+    stats.value = null
+    contentList.value = []
+    invalidateCache()
+  }
+
   // Actions
   async function fetchStats(forceRefresh = false) {
-    if (!forceRefresh && isCacheFresh(lastFetchedStats.value, STATS_TTL) && stats.value.reports) {
-      console.log('[DashboardStore] Using cached stats')
+    dropOtherUsersCache()
+    if (!forceRefresh && isCacheFresh(lastFetchedStats.value, STATS_TTL) && stats.value) {
       return stats.value
     }
 
@@ -54,25 +55,12 @@ export const useDashboardStore = defineStore('dashboard', () => {
         const response = await api.dashboard.stats()
         stats.value = response.data
         lastFetchedStats.value = Date.now()
-        console.log('[DashboardStore] Stats cached')
         return stats.value
       } catch (err) {
         error.value = err.message || 'Failed to fetch stats'
         console.error('Failed to fetch stats:', err)
 
-        stats.value = {
-          content: {
-            posts: { total: 0, published: 0, draft: 0, recent: 0 },
-            videos: { total: 0, published: 0, recent: 0 },
-            resources: { total: 0, recent: 0 },
-            faqs: { total: 0 },
-            partners: { total: 0 }
-          },
-          reports: { total: 0, pending: 0 },
-          activity: { recent_posts: 0, recent_videos: 0, recent_resources: 0 }
-        }
-
-        return stats.value
+        throw err
       } finally {
         loading.value = false
         fetchingStatsPromise = null
@@ -83,8 +71,8 @@ export const useDashboardStore = defineStore('dashboard', () => {
   }
 
   async function fetchContentList(forceRefresh = false) {
+    dropOtherUsersCache()
     if (!forceRefresh && isCacheFresh(lastFetchedContent.value, CONTENT_TTL) && contentList.value.length > 0) {
-      console.log('[DashboardStore] Using cached content list')
       return contentList.value
     }
 
@@ -95,8 +83,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
 
     fetchingContentPromise = (async () => {
       try {
-        // Fetch posts from backend
-        const postsResponse = await api.posts.list()
+        const [postsResponse, videosResponse] = await Promise.all([api.posts.list(), api.videos.list()])
         const postsData = postsResponse.data
         const posts = Array.isArray(postsData) ? postsData : (postsData.results && Array.isArray(postsData.results) ? postsData.results : [])
 
@@ -108,12 +95,11 @@ export const useDashboardStore = defineStore('dashboard', () => {
           type: 'blog',
           status: post.status?.toUpperCase() === 'PUBLISHED' ? 'published' : 'draft',
           date: new Date(post.created_at).toLocaleDateString(),
+          createdAt: post.created_at,
           slug: post.slug,
           views: post.views_count || 0
         }))
 
-        // Fetch videos from backend
-        const videosResponse = await api.videos.list()
         const videosData = videosResponse.data
         const videos = Array.isArray(videosData) ? videosData : (videosData.results && Array.isArray(videosData.results) ? videosData.results : [])
 
@@ -125,19 +111,19 @@ export const useDashboardStore = defineStore('dashboard', () => {
           type: 'video',
           status: video.status?.toUpperCase() === 'PUBLISHED' ? 'published' : 'draft',
           date: new Date(video.created_at).toLocaleDateString(),
+          createdAt: video.created_at,
           slug: video.slug,
           views: video.views_count || 0
         }))
 
         contentList.value = [...transformedPosts, ...transformedVideos]
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         lastFetchedContent.value = Date.now()
-        console.log('[DashboardStore] Content list cached:', contentList.value.length, 'items')
         return contentList.value
       } catch (err) {
         error.value = err.message || 'Failed to fetch content'
         console.error('Failed to fetch content:', err)
-        contentList.value = []
-        return contentList.value
+        throw err
       } finally {
         loading.value = false
         fetchingContentPromise = null
@@ -171,6 +157,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     topContent,
     loading,
     error,
+    cachedForUser,
     lastFetchedStats,
     lastFetchedContent,
     fetchStats,
@@ -182,6 +169,6 @@ export const useDashboardStore = defineStore('dashboard', () => {
   persist: {
     key: 'sauti-admin-dashboard',
     storage: sessionStorage,
-    paths: ['stats', 'contentList', 'lastFetchedStats', 'lastFetchedContent']
+    paths: ['cachedForUser', 'stats', 'contentList', 'lastFetchedStats', 'lastFetchedContent']
   }
 })

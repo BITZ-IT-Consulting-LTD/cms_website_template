@@ -67,7 +67,8 @@
           v-if="currentInputType === 'textarea'"
           v-model="userInput"
           :disabled="isTyping || isFinished || waitingForOption"
-          placeholder="Please describe what happened..."
+          placeholder="Tell us briefly what happened..."
+          @input="onTyped"
           :class="['w-full pl-5 py-4 bg-gray-50 rounded-[1.5rem] border border-gray-200 focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/10 outline-none transition-all text-gray-800 text-sm resize-none h-32', hasMicButton ? 'pr-24' : 'pr-14']"
           style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;"
           ref="inputRef"
@@ -79,6 +80,7 @@
           :type="currentInputType"
           :disabled="isTyping || isFinished || waitingForOption"
           :placeholder="inputPlaceholder"
+          @input="onTyped"
           :class="['w-full pl-5 py-4 bg-gray-50 rounded-full border border-gray-200 focus:bg-white focus:border-secondary focus:ring-2 focus:ring-secondary/10 outline-none transition-all text-gray-800 text-sm', hasMicButton ? 'pr-24' : 'pr-14']"
           style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;"
           ref="inputRef"
@@ -89,9 +91,10 @@
         <button
           v-if="!isFinished && !waitingForOption && speechSupported"
           type="button"
+          :disabled="isTyping"
           @click="toggleSpeechRecognition"
           :class="[
-            'absolute bottom-2 w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-all',
+            'disabled:opacity-50 absolute bottom-2 w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-all',
             isListening
               ? 'bg-red-500 hover:bg-red-600 text-white animate-pulse right-14'
               : 'bg-gray-100 hover:bg-gray-200 text-gray-600 right-14'
@@ -99,7 +102,7 @@
           :title="isListening ? 'Stop recording' : 'Start voice recording'"
           :aria-label="isListening ? 'Stop voice recording' : 'Start voice recording for accessibility'"
         >
-          <MicOff v-if="isListening" class="w-5 h-5" />
+          <Square v-if="isListening" class="w-4 h-4 fill-current" />
           <Mic v-else class="w-5 h-5" />
         </button>
 
@@ -111,6 +114,9 @@
           <Send class="w-5 h-5" />
         </button>
       </form>
+      <p v-if="isListening" role="status" class="text-red-600 text-xs font-bold mt-2 ml-2">
+        Listening. Speak now and your words will appear here. Press send when you are done.
+      </p>
       <div v-if="validationError" class="text-red-500 text-xs font-bold mt-2 ml-2 flex items-center gap-1" style="font-family: var(--font-cronos), 'cronos-pro', 'Cronos Pro', Georgia, serif;">
         <AlertCircle class="w-4 h-4" />
         {{ validationError }}
@@ -138,7 +144,7 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { api } from '@/utils/axios'
-import { RotateCcw, Send, CheckCircle, AlertCircle, Mic, MicOff } from 'lucide-vue-next'
+import { RotateCcw, Send, CheckCircle, AlertCircle, Mic, Square } from 'lucide-vue-next'
 
 const messages = ref([])
 const isTyping = ref(false)
@@ -155,65 +161,161 @@ const inputRef = ref(null)
 
 const chatContainer = ref(null)
 
-// Speech Recognition
+// Speech recognition (voice typing)
 const isListening = ref(false)
-const speechSupported = ref(false)
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+const speechSupported = ref(!!SpeechRecognition)
 let recognition = null
+// What was in the box before the current stretch of speech.
+let textBefore = ''
+// Results up to here are already in `textBefore`, because the person edited them.
+let resultsUsed = 0
+let resultsSeen = 0
+let silentRounds = 0
 
 // The mic button (when shown) sits to the left of the send button inside the
 // input, so the input needs extra right padding to keep typed text from
 // running underneath it -- see the pr-14/pr-24 class binding below.
 const hasMicButton = computed(() => !isFinished.value && !waitingForOption.value && speechSupported.value)
 
-// Initialize Speech Recognition
-const initSpeechRecognition = () => {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-  if (SpeechRecognition) {
-    speechSupported.value = true
-    recognition = new SpeechRecognition()
-    recognition.continuous = true
-    recognition.interimResults = true
-    recognition.lang = 'en-US'
+const VOICE_ERRORS = {
+  'not-allowed': 'Microphone access denied. Please allow microphone access, or type your answer.',
+  'service-not-allowed': 'Voice typing is not available in this browser. Please type your answer.',
+  'audio-capture': 'No microphone was found. Please type your answer.',
+  network: 'Voice typing needs an internet connection. Please type your answer.'
+}
 
-    recognition.onresult = (event) => {
-      let transcript = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript
-      }
-      // Append to existing text
-      if (event.results[event.results.length - 1].isFinal) {
-        userInput.value = (userInput.value + ' ' + transcript).trim()
-      }
-    }
+const NUMBER_WORDS = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'
+]
+const TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 
-    recognition.onerror = (event) => {
-      console.error('Speech recognition error:', event.error)
-      isListening.value = false
-      if (event.error === 'not-allowed') {
-        validationError.value = 'Microphone access denied. Please allow microphone access.'
-      }
-    }
+// "nine" -> 9, "forty two" -> 42, "I am 35 years old" -> 35. '' if no number.
+const spokenNumber = (text) => {
+  const digits = text.match(/\d+/)
+  if (digits) return digits[0]
+  let total = null
+  for (const word of text.toLowerCase().split(/[^a-z]+/)) {
+    const value = TENS_WORDS.indexOf(word) > 1 ? TENS_WORDS.indexOf(word) * 10 : NUMBER_WORDS.indexOf(word)
+    if (value >= 0) total = (total || 0) + value
+    else if (total !== null && word !== 'and') break
+  }
+  return total === null ? '' : String(total)
+}
 
-    recognition.onend = () => {
-      isListening.value = false
-    }
+// "zero seven 00 123 456" -> 0700123456
+const spokenPhone = (text) => {
+  const digits = text.toLowerCase()
+    .replace(/[a-z]+/g, (word) => {
+      const digit = word === 'oh' ? 0 : NUMBER_WORDS.indexOf(word)
+      return digit >= 0 && digit < 10 ? digit : ''
+    })
+    .replace(/\D/g, '')
+  if (!digits) return ''
+  return digits.startsWith('256') ? '+' + digits : digits
+}
+
+const joinText = (...parts) => parts.map(p => p.trim()).filter(Boolean).join(' ')
+
+const showSpeech = async (results) => {
+  const pieces = []
+  for (let i = resultsUsed; i < results.length; i++) {
+    const piece = results[i][0].transcript.trim()
+    const previous = pieces[pieces.length - 1]
+    // Chrome on Android repeats the whole sentence so far in each new result.
+    if (previous && piece.toLowerCase().startsWith(previous.toLowerCase())) pieces.pop()
+    if (piece) pieces.push(piece)
+  }
+  resultsSeen = results.length
+  const spoken = pieces.join(' ')
+  if (!spoken) return
+  silentRounds = 0
+
+  if (currentInputType.value === 'number') {
+    userInput.value = spokenNumber(spoken) || textBefore
+  } else if (currentInputType.value === 'tel') {
+    const before = textBefore.trim() === '+256' ? '' : textBefore
+    userInput.value = before + spokenPhone(spoken) || textBefore
+  } else {
+    userInput.value = joinText(textBefore, spoken)
+  }
+  // Keep the newest words in view.
+  await nextTick()
+  const box = inputRef.value
+  if (box) {
+    box.scrollTop = box.scrollHeight
+    box.scrollLeft = box.scrollWidth
   }
 }
 
-const toggleSpeechRecognition = () => {
-  if (!speechSupported.value) {
-    validationError.value = 'Speech recognition not supported in your browser.'
-    return
+const beginRecognition = () => {
+  const session = new SpeechRecognition()
+  session.continuous = true
+  session.interimResults = true // words appear while the person is still speaking
+  session.lang = 'en-US'
+  textBefore = userInput.value
+  resultsUsed = resultsSeen = 0
+
+  // `recognition` changes when the answer is sent, so words that arrive late
+  // can never land in the next question.
+  session.onresult = (event) => {
+    if (session === recognition) showSpeech(event.results)
+  }
+  session.onerror = (event) => {
+    if (session !== recognition || !VOICE_ERRORS[event.error]) return
+    validationError.value = VOICE_ERRORS[event.error]
+    isListening.value = false
+  }
+  session.onend = () => {
+    if (session !== recognition || !isListening.value) return
+    // Browsers stop by themselves after a pause. Carry on, unless nobody has
+    // spoken for a while: a forgotten microphone must not stay on.
+    silentRounds++
+    if (silentRounds > 3) isListening.value = false
+    else beginRecognition()
   }
 
-  if (isListening.value) {
-    recognition.stop()
+  recognition = session
+  try {
+    session.start()
+  } catch (error) {
+    console.error('Speech recognition could not start:', error)
     isListening.value = false
-  } else {
-    validationError.value = ''
-    recognition.start()
-    isListening.value = true
+    validationError.value = 'Voice typing could not start. Please type your answer.'
   }
+}
+
+// Turns the microphone off and ignores anything still on its way.
+const cancelListening = () => {
+  const session = recognition
+  recognition = null
+  isListening.value = false
+  session?.abort()
+}
+
+const toggleSpeechRecognition = () => {
+  if (isListening.value) {
+    // Not cancelled: the last words may still be corrected.
+    isListening.value = false
+    recognition?.stop()
+    return
+  }
+  validationError.value = ''
+  cancelListening()
+  silentRounds = 0
+  isListening.value = true
+  beginRecognition()
+  // With a mouse, put the cursor in the box so Enter sends. On a phone that
+  // would open the keyboard over the conversation.
+  if (window.matchMedia('(pointer: fine)').matches) inputRef.value?.focus()
+}
+
+// Typing while the microphone is on: keep the edit and add new words after it.
+const onTyped = () => {
+  if (!recognition) return
+  textBefore = userInput.value
+  resultsUsed = resultsSeen
 }
 
 // Data Store
@@ -224,6 +326,10 @@ const formData = ref({
   incident_type: '',
   reporter_name: '',
   reporter_phone: '',
+  reporter_age: '', // Optional, only asked when reporting for someone else
+  reporter_sex: '', // Same
+  relationship: '', // Reporter's relationship to the victim, same
+  perpetrator_name: '', // Optional
   has_alternative_contact: '', // Yes/No for alternative contact
   alternative_contact: '', // Alternative contact information
   victim_sex: '',
@@ -234,6 +340,42 @@ const formData = ref({
 })
 
 // Flow Definition
+// Optional questions show this button, so nobody has to type to move on.
+const SKIP = { label: 'Skip', val: null }
+
+// `val` is the helpline's own name for the relationship, so it files correctly.
+const RELATIONSHIPS = [
+  { label: 'Mother', val: 'Mother' },
+  { label: 'Father', val: 'Father' },
+  { label: 'Step mother', val: 'Step Mother' },
+  { label: 'Step father', val: 'Step Father' },
+  { label: 'Sister', val: 'Sister' },
+  { label: 'Brother', val: 'Brother' },
+  { label: 'Grandmother', val: 'Grandmother' },
+  { label: 'Grandfather', val: 'Grandfather' },
+  { label: 'Aunt', val: 'Aunt' },
+  { label: 'Uncle', val: 'Uncle' },
+  { label: 'Daughter', val: 'Daughter' },
+  { label: 'Son', val: 'Son' },
+  { label: 'Wife', val: 'Wife' },
+  { label: 'Husband', val: 'Husband' },
+  { label: 'Other family member', val: 'Other Family' },
+  { label: 'Friend', val: 'Friend' },
+  { label: 'Neighbour', val: 'Neighbor' },
+  { label: 'Teacher', val: 'Teacher' },
+  { label: 'Health worker', val: 'Health Worker' },
+  { label: 'Police officer', val: 'Police officer' },
+  { label: 'Local Council (LC) leader', val: 'LC' },
+  { label: 'Not related / Other', val: 'Other/Not related' }
+]
+
+// The phone box starts with "+256 ", so people often type their whole number
+// after it: "+256 0700..." or "+256 +256700...". Drop what is repeated.
+const cleanPhone = (val) => val.replace(/[\s\-()]/g, '')
+  .replace(/^\+256(?=\+|00|256\d{9}$)/, '')
+  .replace(/^00/, '+')
+  .replace(/^\+2560/, '+256')
+
 const FLOW = [
   {
     key: 'identity',
@@ -252,6 +394,30 @@ const FLOW = [
     type: 'input',
     placeholder: "Your Name",
     allowSkip: true
+  },
+  {
+    key: 'reporter_age',
+    condition: (data) => data.identity === 'OTHERS',
+    question: "How old are you, in years? (Optional)",
+    type: 'input',
+    inputType: 'number',
+    placeholder: "Your age, e.g. 35",
+    allowSkip: true,
+    options: [SKIP],
+    validator: (val) => /^\d{1,3}$/.test(val) && val >= 1 && val <= 120
+      ? true
+      : "Please enter your age in years, for example 35, or press Skip."
+  },
+  {
+    key: 'reporter_sex',
+    condition: (data) => data.identity === 'OTHERS',
+    question: "What is your sex? (Optional)",
+    type: 'options',
+    options: [
+      { label: 'Male', val: 'MALE' },
+      { label: 'Female', val: 'FEMALE' },
+      SKIP
+    ]
   },
   {
     key: 'victim_name',
@@ -287,6 +453,13 @@ const FLOW = [
     type: 'input',
     placeholder: "e.g. Kampala, Nakawa, or place...",
     required: true
+  },
+  {
+    key: 'relationship',
+    condition: (data) => data.identity === 'OTHERS',
+    question: "Who are you to the victim? (Optional)\n\nFor example, choose 'Aunt' if you are the victim's aunt.",
+    type: 'options',
+    options: [...RELATIONSHIPS, SKIP]
   },
   {
     key: 'reporter_phone',
@@ -332,7 +505,7 @@ const FLOW = [
     formatValue: (val) => {
       if (!val || !val.trim()) return val
       // Remove spaces, dashes, and parentheses for formatting
-      const cleaned = val.replace(/[\s\-\(\)]/g, '')
+      const cleaned = cleanPhone(val)
       
       // Already has international format with +
       if (cleaned.startsWith('+') && /^\+[1-9]\d{6,14}$/.test(cleaned)) {
@@ -383,7 +556,7 @@ const FLOW = [
       { label: 'Abuse and Violence', val: 'CHILD_PROTECTION' },
       { label: 'Gender Based Violence', val: 'GBV' },
       { label: 'Migrant Worker Issues', val: 'MIGRANT' },
-      { label: 'PSEA (Sexual Exploitation and Abuse)', val: 'OTHER' }
+      { label: 'PSEA (Sexual Exploitation and Abuse)', val: 'PSEA' }
     ]
   },
   {
@@ -408,10 +581,10 @@ const FLOW = [
   {
     key: 'description',
     condition: (data) => data.identity === 'OTHERS',
-    question: "Please describe what happened in detail.",
+    question: "Tell us briefly what happened.",
     type: 'input',
     inputType: 'textarea',
-    placeholder: "Type your story here...",
+    placeholder: "Tell us briefly what happened...",
     required: true
   },
   {
@@ -421,6 +594,15 @@ const FLOW = [
     type: 'input',
     placeholder: "e.g. Kampala, Nakawa, or place...",
     required: true
+  },
+  {
+    key: 'perpetrator_name',
+    condition: (data) => data.identity === 'OTHERS',
+    question: "Do you know the name of the person who did this? (Optional)\n\nA first name or nickname is fine.",
+    type: 'input',
+    placeholder: "Name or nickname",
+    allowSkip: true,
+    options: [SKIP]
   },
   {
     key: 'has_alternative_contact',
@@ -520,7 +702,7 @@ const FLOW = [
     formatValue: (val) => {
       if (!val || !val.trim()) return val
       // Remove spaces, dashes, and parentheses for formatting
-      const cleaned = val.replace(/[\s\-\(\)]/g, '')
+      const cleaned = cleanPhone(val)
       
       // Already has international format with +
       if (cleaned.startsWith('+') && /^\+[1-9]\d{6,14}$/.test(cleaned)) {
@@ -571,7 +753,7 @@ const FLOW = [
       { label: 'Abuse and Violence', val: 'CHILD_PROTECTION' },
       { label: 'Gender Based Violence', val: 'GBV' },
       { label: 'Migrant Worker Issues', val: 'MIGRANT' },
-      { label: 'PSEA (Sexual Exploitation and Abuse)', val: 'OTHER' }
+      { label: 'PSEA (Sexual Exploitation and Abuse)', val: 'PSEA' }
     ]
   },
   {
@@ -596,10 +778,10 @@ const FLOW = [
   {
     key: 'description',
     condition: (data) => data.identity === 'SELF',
-    question: "Please describe what happened in detail.",
+    question: "Tell us briefly what happened.",
     type: 'input',
     inputType: 'textarea',
-    placeholder: "Type your story here...",
+    placeholder: "Tell us briefly what happened...",
     required: true
   },
   {
@@ -609,6 +791,15 @@ const FLOW = [
     type: 'input',
     placeholder: "e.g. Kampala, Nakawa, or place...",
     required: true
+  },
+  {
+    key: 'perpetrator_name',
+    condition: (data) => data.identity === 'SELF',
+    question: "Do you know the name of the person who did this? (Optional)\n\nA first name or nickname is fine.",
+    type: 'input',
+    placeholder: "Name or nickname",
+    allowSkip: true,
+    options: [SKIP]
   },
   {
     key: 'has_alternative_contact',
@@ -638,7 +829,7 @@ const FLOW = [
           'CHILD_PROTECTION': 'Abuse and Violence',
           'GBV': 'Gender Based Violence',
           'MIGRANT': 'Migrant Worker Issues',
-          'OTHER': 'PSEA (Sexual Exploitation and Abuse)'
+          'PSEA': 'PSEA (Sexual Exploitation and Abuse)'
         }
         return caseTypeMap[val] || val
       }
@@ -667,7 +858,14 @@ const FLOW = [
         : `Victim: ${data.victim_name} (${data.victim_age} years, ${data.victim_sex})`
       const reporterInfo = data.identity === 'SELF' 
         ? `Phone: ${data.reporter_phone}`
-        : `Reporter: ${data.reporter_name || 'Anonymous'}, Phone: ${data.reporter_phone}`
+        : `Reporter: ${[
+            data.reporter_name || 'Anonymous',
+            data.reporter_age && `${data.reporter_age} years`,
+            { MALE: 'Male', FEMALE: 'Female' }[data.reporter_sex]
+          ].filter(Boolean).join(', ')}, Phone: ${data.reporter_phone}`
+      const relationship = RELATIONSHIPS.find(r => r.val === data.relationship)
+      const relationshipInfo = relationship ? `\nYou are the victim's: ${relationship.label}` : ''
+      const perpetratorInfo = data.perpetrator_name ? `\nPerson responsible: ${data.perpetrator_name}` : ''
       
       const caseTypeLabel = getCaseTypeLabel(data.category)
       const incidentTypeLabel = getIncidentTypeLabel(data.incident_type)
@@ -675,7 +873,7 @@ const FLOW = [
         ? `\nAlternative Contact: ${data.alternative_contact}`
         : ''
       
-      return `<strong>Summary:</strong>\n\nReporting for: ${identityText}\n${victimInfo}\nLocation: ${data.victim_location}\nCase Type: ${caseTypeLabel}\nIncident: ${incidentTypeLabel}\n${reporterInfo}${alternativeContactInfo}\nIncident Location: ${data.incident_location}\n\nDescription: ${data.description}\n\nAre you ready to submit this secure report?`
+      return `<strong>Summary:</strong>\n\nReporting for: ${identityText}\n${victimInfo}\nLocation: ${data.victim_location}\nCase Type: ${caseTypeLabel}\nIncident: ${incidentTypeLabel}\n${reporterInfo}${relationshipInfo}${alternativeContactInfo}\nIncident Location: ${data.incident_location}${perpetratorInfo}\n\nDescription: ${data.description}\n\nAre you ready to submit this secure report?`
     },
     type: 'options',
     options: [
@@ -692,6 +890,7 @@ const init = () => {
 }
 
 const processNextStep = async () => {
+  cancelListening()
   currentStep.value++
   const step = FLOW[currentStep.value]
   
@@ -735,7 +934,7 @@ const processNextStep = async () => {
       inputRef.value?.focus()
     }
 
-    await scrollToBottom()
+    await scrollToBottom(step.key !== 'review')
   }, 800)
 }
 
@@ -764,12 +963,15 @@ const handleSubmit = () => {
   }
 
   if (step.allowSkip && val.toLowerCase() === 'skip') {
+    messages.value[messages.value.length - 1].responded = true
     messages.value.push({ sender: 'user', text: 'Skipped' })
     handleDataCapture(step.key, null)
     processNextStep()
     return
   }
 
+  // A typed answer replaces the Skip button.
+  messages.value[messages.value.length - 1].responded = true
   messages.value.push({ sender: 'user', text: val })
   handleDataCapture(step.key, val)
   
@@ -781,6 +983,7 @@ const handleOption = (opt) => {
   const step = FLOW[currentStep.value]
   const lastMsg = messages.value[messages.value.length - 1]
   if (lastMsg) lastMsg.responded = true
+  validationError.value = ''
 
   if (opt.val === 'RESET') {
     resetChat()
@@ -792,7 +995,7 @@ const handleOption = (opt) => {
     return
   }
 
-  messages.value.push({ sender: 'user', text: opt.label })
+  messages.value.push({ sender: 'user', text: opt === SKIP ? 'Skipped' : opt.label })
   waitingForOption.value = false
   handleDataCapture(step.key, opt.val)
   
@@ -835,8 +1038,12 @@ const submitForm = async () => {
                 name: formData.value.reporter_name,
                 phone: formData.value.reporter_phone,
                 alternative_contact: formData.value.alternative_contact || null,
-                safe_to_contact: true
+                safe_to_contact: true,
+                age: formData.value.reporter_age || null,
+                gender: formData.value.reporter_sex || null,
+                relationship: formData.value.relationship || null
             },
+            perpetrator_name: formData.value.perpetrator_name || '',
             reporting_for: resolveReportingFor(formData.value),
             affected_persons: [{
                 name: formData.value.victim_name,
@@ -888,6 +1095,10 @@ const resetChat = () => {
     incident_type: '',
     reporter_name: '',
     reporter_phone: '',
+    reporter_age: '',
+    reporter_sex: '',
+    relationship: '',
+    perpetrator_name: '',
     has_alternative_contact: '',
     alternative_contact: '',
     victim_sex: '',
@@ -901,22 +1112,27 @@ const resetChat = () => {
   init()
 }
 
-const scrollToBottom = async () => {
+// `keepQuestion`: on a phone a long list of answers would push its own question
+// out of sight, so stop at the question instead of the very bottom.
+const scrollToBottom = async (keepQuestion = false) => {
   await nextTick()
-  if (chatContainer.value) {
-    chatContainer.value.scrollTop = chatContainer.value.scrollHeight
+  const box = chatContainer.value
+  if (!box) return
+  let top = box.scrollHeight - box.clientHeight
+  const question = keepQuestion && box.firstElementChild.lastElementChild
+  if (question) {
+    const offset = question.getBoundingClientRect().top - box.getBoundingClientRect().top
+    top = Math.min(top, box.scrollTop + offset - 16)
   }
+  box.scrollTop = top
 }
 
 onMounted(() => {
-  initSpeechRecognition()
   init()
 })
 
 onUnmounted(() => {
-  if (recognition) {
-    recognition.stop()
-  }
+  cancelListening()
 })
 </script>
 

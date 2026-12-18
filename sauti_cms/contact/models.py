@@ -19,6 +19,22 @@ class FeedbackMessage(models.Model):
         blank=True,
         related_name='reviewed_feedback'
     )
+    # The case this message was turned into, when it was a request for help.
+    report = models.ForeignKey(
+        'reports.Report',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='source_feedback'
+    )
+
+    @property
+    def needs_urgent_attention(self):
+        """Reads like a request for help and nobody has dealt with it yet."""
+        if self.is_processed or self.is_archived or self.report_id:
+            return False
+        from .triage import looks_like_help_request
+        return looks_like_help_request(self.message)
 
     class Meta:
         ordering = ['-submitted_at']

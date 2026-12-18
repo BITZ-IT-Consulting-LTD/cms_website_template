@@ -2,10 +2,10 @@
   <div class="p-6">
     <!-- Page Header -->
     <PageHeader :title="pageTitle" description="Manage and respond to child protection reports"
-      action-label="Log New Report" :action-icon="PlusIcon" @action="$router.push('/reports/create')" />
+      :action-label="publicReportUrl ? 'Log New Report' : null" :action-icon="PlusIcon" @action="logNewReport" />
 
     <div class="flex flex-col items-end gap-2 -mt-3 mb-4">
-      <button @click="showExportPanel = !showExportPanel" :disabled="exportingCsv"
+      <button @click="toggleExportPanel" :disabled="exportingCsv"
         class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 flex items-center gap-2 shadow-sm disabled:opacity-50">
         <ArrowDownTrayIcon class="h-4 w-4" />
         {{ exportingCsv ? 'Preparing…' : 'Download All (CSV)' }}
@@ -39,7 +39,7 @@
     <!-- Mini Dashboard -->
     <StatsGrid>
       <StatCard label="Total Active" :value="stats.total" :icon="ShieldExclamationIcon" color="blue" />
-      <StatCard label="Critical" :value="stats.critical" :icon="ExclamationTriangleIcon" color="red" />
+      <StatCard label="Escalated" :value="stats.escalated" :icon="ExclamationTriangleIcon" color="red" />
       <StatCard label="In Progress" :value="stats.inProgress" :icon="ClockIcon" color="orange" />
       <StatCard label="Resolved Today" :value="stats.resolvedToday" :icon="CheckCircleIcon" color="green" />
     </StatsGrid>
@@ -55,7 +55,7 @@
     <!-- Tabs and Filters -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
       <div class="border-b border-gray-200">
-        <nav class="flex -mb-px px-6" aria-label="Tabs">
+        <nav class="flex -mb-px px-6 overflow-x-auto" aria-label="Tabs">
           <button v-for="tab in tabs" :key="tab.id" @click="activeTab = tab.id"
             class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm mr-8 transition-colors duration-200"
             :class="[
@@ -75,8 +75,13 @@
         </nav>
       </div>
 
-      <div class="p-4 bg-gray-50 flex flex-col md:flex-row gap-4">
-        <div class="flex-1 relative">
+      <p v-if="activeTab === 'escalated'" class="px-6 py-3 text-sm text-red-800 bg-red-50 border-b border-red-100">
+        Cases waiting for a senior decision. Each one stays here until its status changes. The person it is assigned to
+        was emailed; if nobody is assigned, everyone who manages reports was.
+      </p>
+
+      <div class="p-4 bg-gray-50 flex flex-col gap-4">
+        <div class="relative">
           <MagnifyingGlassIcon class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
           <input v-model="searchQuery" type="text" placeholder="Search by case ID, reporter name, or location..."
             class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 bg-white shadow-sm" />
@@ -107,6 +112,8 @@
             <option value="">Any Status</option>
             <option value="PENDING">Pending Review</option>
             <option value="IN_PROGRESS">In Progress</option>
+            <option value="ESCALATED">Escalated</option>
+            <option value="FORWARDED">Forwarded to OpenCHS</option>
             <option value="RESOLVED">Resolved</option>
             <option value="CLOSED">Closed</option>
           </select>
@@ -119,6 +126,20 @@
             <input v-model="filterAgeMax" type="number" min="0" placeholder="Max"
               class="w-20 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
           </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="reported-from" class="text-sm text-gray-600">Reported from</label>
+            <input id="reported-from" v-model="filterDateFrom" type="date" :max="filterDateTo || undefined"
+              class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
+            <label for="reported-to" class="text-sm text-gray-600">to</label>
+            <input id="reported-to" v-model="filterDateTo" type="date" :min="filterDateFrom || undefined"
+              class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 bg-white" />
+          </div>
+
+          <button v-if="hasFilters" type="button" @click="clearFilters"
+            class="px-3 py-2 text-sm font-medium text-red-600 hover:text-red-800">
+            Clear filters
+          </button>
 
           <div class="flex items-center gap-2 ml-auto">
             <label class="text-sm text-gray-600">Per page</label>
@@ -211,6 +232,7 @@
               @click="viewReport(report.id)">
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="text-sm font-medium text-gray-900">{{ report.reference_number || `#${report.id}` }}</div>
+                <div class="text-xs text-gray-500">{{ report.contact_name || 'Name not given' }}</div>
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="text-sm text-gray-900">{{ formatType(report.category) }}</div>
@@ -231,7 +253,7 @@
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                {{ report.location }}
+                {{ report.location || '—' }}
                 <div v-if="report.victim_location && report.victim_location !== report.location" class="text-xs text-gray-400">
                   Victim: {{ report.victim_location }}
                 </div>
@@ -240,7 +262,7 @@
                 {{ formatReportingFor(report.reporting_for) }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                {{ report.incident_type ? formatType(report.incident_type) : '—' }}
+                {{ incidentTypeLabel(report.incident_type) || '—' }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                 {{ report.reported_person_age ?? '—' }}
@@ -353,6 +375,10 @@
   import { useRouter, useRoute } from 'vue-router'
   import { useToast } from 'vue-toastification'
   import { api, downloadBlobResponse } from '@/utils/api'
+  import { inDateRange, localDay, searchText } from '@/utils/filters'
+  import {
+    REPORT_CATEGORIES, REPORT_STATUSES, REPORTING_FOR, incidentTypeLabel, isFinished
+  } from '@/utils/reportLabels'
   import { PageHeader, StatsGrid, StatCard } from '@/components/admin'
   import {
     PlusIcon,
@@ -376,6 +402,13 @@
   const exportDateFrom = ref('')
   const exportDateTo = ref('')
 
+  // Staff log a case with the same form the public uses. `/reports/create` was
+  // never a page here: it opened the detail screen for a case called "create".
+  const publicReportUrl = import.meta.env.VITE_FRONTEND_URL
+    ? `${import.meta.env.VITE_FRONTEND_URL.replace(/\/+$/, '')}/report`
+    : ''
+  const logNewReport = () => window.open(publicReportUrl, '_blank', 'noopener')
+
   const pageTitle = computed(() => {
     const currentTab = tabs.value.find(t => t.id === activeTab.value)
     return currentTab ? currentTab.name : 'Reports & Case Management'
@@ -383,17 +416,18 @@
 
   // State
   const reports = ref([])
-  const activeTab = ref(route.query.tab || 'active')
+  const TAB_IDS = ['active', 'escalated', 'archive', 'all']
+  const activeTab = ref(TAB_IDS.includes(route.query.tab) ? route.query.tab : 'active')
   const stats = ref({
     total: 0,
-    critical: 0,
+    escalated: 0,
     inProgress: 0,
     resolvedToday: 0
   })
 
   const tabs = computed(() => [
     { id: 'active', name: 'Active Reports', icon: ShieldExclamationIcon, count: stats.value.total },
-    { id: 'urgent', name: 'Urgent Cases', icon: ExclamationTriangleIcon, count: stats.value.critical },
+    { id: 'escalated', name: 'Escalated', icon: ExclamationTriangleIcon, count: stats.value.escalated },
     { id: 'archive', name: 'Case Archive', icon: CheckCircleIcon },
     { id: 'all', name: 'All Reports', icon: MagnifyingGlassIcon }
   ])
@@ -404,6 +438,8 @@
   const filterReportingFor = ref('')
   const filterAgeMin = ref('')
   const filterAgeMax = ref('')
+  const filterDateFrom = ref('')
+  const filterDateTo = ref('')
   const currentPage = ref(1)
   const perPage = ref(10)
   const loading = ref(false)
@@ -416,12 +452,21 @@
   const sortDirection = ref('desc')
 
   // Watch search and filters to reset pagination
-  watch([searchQuery, filterType, filterStatus, filterReportingFor, filterAgeMin, filterAgeMax, activeTab], () => {
+  const filters = [
+    searchQuery, filterType, filterStatus, filterReportingFor,
+    filterAgeMin, filterAgeMax, filterDateFrom, filterDateTo
+  ]
+  watch([...filters, activeTab, perPage], () => {
     currentPage.value = 1
   })
+  const hasFilters = computed(() => filters.some(f => f.value !== ''))
+  const clearFilters = () => filters.forEach(f => { f.value = '' })
 
   // Update query param when tab changes
   watch(activeTab, (newTab) => {
+    // The status picker only shows under "All"; left set, it would go on
+    // filtering the other tabs unseen.
+    if (newTab !== 'all') filterStatus.value = ''
     router.replace({
       query: { ...route.query, tab: newTab }
     })
@@ -448,39 +493,35 @@
 
   // Calculate statistics from reports
   function calculateStats() {
-    const now = new Date()
-    const today = now.toISOString().split('T')[0]
+    const today = localDay(new Date())
 
     stats.value = {
-      total: reports.value.filter(r => r.status !== 'CLOSED' && r.status !== 'RESOLVED').length,
-      critical: reports.value.filter(r => (r.priority === 'critical' || r.priority === 'CRITICAL') && (r.status !== 'CLOSED' && r.status !== 'RESOLVED')).length,
+      total: reports.value.filter(r => !isFinished(r)).length,
+      escalated: reports.value.filter(r => r.status === 'ESCALATED').length,
       inProgress: reports.value.filter(r => r.status === 'IN_PROGRESS').length,
-      resolvedToday: reports.value.filter(r => {
-        const resolvedDate = r.resolved_at || r.updated_at
-        return resolvedDate && resolvedDate.startsWith(today) && (r.status === 'RESOLVED' || r.status === 'CLOSED')
-      }).length
+      resolvedToday: reports.value.filter(r => isFinished(r) && localDay(r.resolved_at) === today).length
     }
   }
 
   const filteredReports = computed(() => {
+    const search = searchQuery.value.trim().toLowerCase()
     return reports.value.filter(report => {
       // Tab Filtering
       if (activeTab.value === 'active') {
-        if (report.status === 'RESOLVED' || report.status === 'CLOSED') return false
-      } else if (activeTab.value === 'urgent') {
-        if (report.status === 'RESOLVED' || report.status === 'CLOSED') return false
+        if (isFinished(report)) return false
+      } else if (activeTab.value === 'escalated') {
+        if (report.status !== 'ESCALATED') return false
       } else if (activeTab.value === 'archive') {
-        if (report.status !== 'RESOLVED' && report.status !== 'CLOSED') return false
+        if (!isFinished(report)) return false
       }
 
-      const searchLower = searchQuery.value.toLowerCase()
-      const matchesSearch = !searchQuery.value ||
-        report.reference_number?.toLowerCase().includes(searchLower) ||
-        report.id.toLowerCase().includes(searchLower) ||
-        report.location.toLowerCase().includes(searchLower) ||
-        report.assigned_to_name?.toLowerCase().includes(searchLower) ||
-        formatType(report.category).toLowerCase().includes(searchLower) ||
-        (report.incident_type && formatType(report.incident_type).toLowerCase().includes(searchLower))
+      // searchText copes with blank fields and numbers; calling toLowerCase()
+      // on those directly is what used to blank the whole page.
+      const matchesSearch = !search || searchText(
+        report.reference_number, `#${report.id}`, report.contact_name, report.location,
+        report.victim_location, report.assigned_to_name, report.openchs_case_id,
+        formatType(report.category), incidentTypeLabel(report.incident_type)
+      ).includes(search)
 
       const matchesType = !filterType.value || report.category === filterType.value
       const matchesStatus = !filterStatus.value || report.status === filterStatus.value
@@ -492,7 +533,9 @@
       const matchesAgeMax = filterAgeMax.value === '' ||
         (age !== null && age !== undefined && age <= Number(filterAgeMax.value))
 
-      return matchesSearch && matchesType && matchesStatus && matchesReportingFor && matchesAgeMin && matchesAgeMax
+      const matchesDate = inDateRange(report.created_at, filterDateFrom.value, filterDateTo.value)
+
+      return matchesSearch && matchesType && matchesStatus && matchesReportingFor && matchesAgeMin && matchesAgeMax && matchesDate
     })
   })
 
@@ -543,16 +586,7 @@
     }
   }
 
-  const formatReportingFor = (value) => {
-    const labels = {
-      SELF: 'Self',
-      ADULT_OTHER: 'Adult (Other)',
-      CHILD: 'Child',
-      MULTIPLE: 'Multiple People',
-      UNSPECIFIED: 'Unspecified'
-    }
-    return labels[value] || value || '—'
-  }
+  const formatReportingFor = (value) => REPORTING_FOR[value] || value || '—'
 
   const statusClass = (status) => {
     const classes = {
@@ -561,51 +595,14 @@
       ESCALATED: 'bg-red-100 text-red-800',
       FORWARDED: 'bg-indigo-100 text-indigo-800',
       RESOLVED: 'bg-green-100 text-green-800',
-      CLOSED: 'bg-gray-100 text-gray-800',
-      // Legacy support
-      new: 'bg-blue-100 text-blue-800',
-      in_progress: 'bg-purple-100 text-purple-800',
-      pending: 'bg-yellow-100 text-yellow-800',
-      resolved: 'bg-green-100 text-green-800'
+      CLOSED: 'bg-gray-100 text-gray-800'
     }
     return classes[status] || 'bg-gray-100 text-gray-800'
   }
 
-  const formatType = (type) => {
-    if (!type) return 'Unknown'
-    const typeMap = {
-      'CHILD_PROTECTION': 'Child Protection',
-      'GBV': 'Gender-Based Violence',
-      'MIGRANT': 'Migrant Worker',
-      'PSEA': 'PSEA',
-      'child_neglect': 'Child Neglect',
-      'physical_violence': 'Physical Violence',
-      'sexual_violence': 'Sexual Violence',
-      'economic_violence': 'Economic Violence',
-      'emotional_abuse': 'Emotional Abuse',
-      'child_exploitation': 'Child Exploitation',
-      'trafficking': 'Trafficking',
-      'harmful_traditional_practices': 'Harmful Traditional Practices'
-    }
-    return typeMap[type] || type.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
-  }
+  const formatType = (type) => REPORT_CATEGORIES[type] || type || 'Unknown'
 
-  const formatStatus = (status) => {
-    const statusMap = {
-      'PENDING': 'Pending Review',
-      'IN_PROGRESS': 'In Progress',
-      'ESCALATED': 'Escalated',
-      'FORWARDED': 'Forwarded to OpenCHS',
-      'RESOLVED': 'Resolved',
-      'CLOSED': 'Closed',
-      // Legacy support
-      'pending': 'Pending',
-      'in_progress': 'In Progress',
-      'resolved': 'Resolved',
-      'new': 'New'
-    }
-    return statusMap[status] || status.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
-  }
+  const formatStatus = (status) => REPORT_STATUSES[status] || status || 'Unknown'
 
   const formatDate = (date) => {
     const d = new Date(date)
@@ -624,6 +621,15 @@
 
   const editReport = (id) => {
     router.push(`/reports/${id}/edit`)
+  }
+
+  // The download starts from the dates the list is filtered by.
+  const toggleExportPanel = () => {
+    showExportPanel.value = !showExportPanel.value
+    if (showExportPanel.value) {
+      exportDateFrom.value = filterDateFrom.value
+      exportDateTo.value = filterDateTo.value
+    }
   }
 
   const downloadAllCsv = async () => {

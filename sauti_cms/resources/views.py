@@ -1,4 +1,8 @@
-from rest_framework import generics, filters
+from django.db.models import Count, F, Q, Sum
+from django.shortcuts import get_object_or_404
+from rest_framework import filters, generics, permissions
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from .models import Resource, ResourceCategory
 from .serializers import (
     ResourceListSerializer, ResourceDetailSerializer,
@@ -89,17 +93,49 @@ class ResourceDetailView(generics.RetrieveUpdateDestroyAPIView):
             return ResourceCreateUpdateSerializer
         return ResourceDetailSerializer
     
-    def retrieve(self, request, *args, **kwargs):
-        from rest_framework.response import Response
-        instance = self.get_object()
-        # Increment download count
-        instance.download_count += 1
-        instance.save(update_fields=['download_count'])
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data)
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        # Same visibility rule as the list: drafts and archived items must not
+        # be readable by guessing the address.
+        if not user.is_authenticated or not user.has_permission('manage_resources'):
+            queryset = queryset.filter(status=Resource.Status.PUBLISHED)
+        return queryset
 
     def perform_update(self, serializer):
         serializer.save(last_updated_by=self.request.user)
+
+
+class ResourceDownloadView(APIView):
+    """
+    POST /api/resources/<slug>/download/ - count one download.
+
+    Separate from the detail view, which used to add a "download" every time
+    anyone, including staff opening the edit form, merely read the record.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, slug):
+        resource = get_object_or_404(Resource, slug=slug, status=Resource.Status.PUBLISHED)
+        # F() so simultaneous downloads are all counted.
+        Resource.objects.filter(pk=resource.pk).update(download_count=F('download_count') + 1)
+        resource.refresh_from_db(fields=['download_count'])
+        return Response({'download_count': resource.download_count})
+
+
+class ResourceStatsView(APIView):
+    """GET /api/resources/stats/ - totals across all resources, for the CMS."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        totals = Resource.objects.aggregate(
+            total=Count('id'),
+            published=Count('id', filter=Q(status=Resource.Status.PUBLISHED)),
+            downloads=Sum('download_count'),
+        )
+        totals['downloads'] = totals['downloads'] or 0
+        totals['categories'] = ResourceCategory.objects.count()
+        return Response(totals)
 
 
 class ResourceCategoryListView(generics.ListCreateAPIView):

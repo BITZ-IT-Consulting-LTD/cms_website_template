@@ -235,6 +235,19 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 
+# External helpline system the public statistics come from. Set the username and
+# password in the environment; the defaults are the shared test account.
+HELPLINE_BASE_URL = config('HELPLINE_BASE_URL', default='https://sauti.mglsd.go.ug/hh13feb24_2')
+HELPLINE_USERNAME = config('HELPLINE_USERNAME', default='test')
+HELPLINE_PASSWORD = config('HELPLINE_PASSWORD', default='p@ssw0rd')
+
+# Helpline that website reports are sent to (see reports/openchs.py). Nothing is
+# sent until the address, username and password are all set.
+OPENCHS_API_URL = config('OPENCHS_API_URL', default='')  # ends in /helpline/api
+OPENCHS_USERNAME = config('OPENCHS_USERNAME', default='')
+OPENCHS_PASSWORD = config('OPENCHS_PASSWORD', default='')
+OPENCHS_CHANNEL = config('OPENCHS_CHANNEL', default='WEBSITE')
+
 # Encryption for sensitive report data
 ENCRYPTION_KEY = config('ENCRYPTION_KEY', default='')
 

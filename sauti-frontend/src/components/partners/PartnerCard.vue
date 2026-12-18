@@ -28,7 +28,7 @@
 
       <!-- Partner Type Badge -->
       <span v-if="partner.partner_type" class="inline-block px-3 py-1 text-xs font-semibold bg-primary/10 text-primary rounded-full mb-4">
-        {{ partner.partner_type }}
+        {{ partner.partner_type_display || partner.partner_type }}
       </span>
 
       <!-- Contact Information -->

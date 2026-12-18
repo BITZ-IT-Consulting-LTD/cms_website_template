@@ -519,6 +519,7 @@ import {
   ShareIcon
 } from '@heroicons/vue/24/outline'
 import { api } from '@/utils/api'
+import { apiErrorMessage } from '@/utils/filters'
 import ContactItemList from '@/components/contacts/ContactItemList.vue'
 
 const toast = useToast()
@@ -666,22 +667,23 @@ const loadContact = async () => {
 const saveContact = async () => {
   contactSaving.value = true
   try {
-    // Map local state back to GlobalSettings schema
+    // Map local state back to GlobalSettings schema. Blank means '' here:
+    // the server refuses null, which made every save with an empty box fail.
     const payload = {
-      contact_email_info: contact.value.primary_email || null,
-      contact_email_sautichl: contact.value.support_email || null,
-      contact_phone_main: contact.value.primary_phone || null,
-      social_whatsapp: contact.value.whatsapp_number || null,
-      office_address: contact.value.office_address || null,
-      operating_hours_text: contact.value.working_hours || null,
-      social_facebook: contact.value.facebook_url || null,
-      social_twitter: contact.value.twitter_url || null,
-      social_instagram: contact.value.instagram_url || null,
-      social_linkedin: contact.value.linkedin_url || null,
-      social_youtube: contact.value.youtube_url || null,
-      social_tiktok: contact.value.tiktok_url || null,
-      social_ureport: contact.value.social_ureport || null,
-      social_safepal: contact.value.social_safepal || null
+      contact_email_info: contact.value.primary_email || '',
+      contact_email_sautichl: contact.value.support_email || '',
+      contact_phone_main: contact.value.primary_phone || '',
+      social_whatsapp: contact.value.whatsapp_number || '',
+      office_address: contact.value.office_address || '',
+      operating_hours_text: contact.value.working_hours || '',
+      social_facebook: contact.value.facebook_url || '',
+      social_twitter: contact.value.twitter_url || '',
+      social_instagram: contact.value.instagram_url || '',
+      social_linkedin: contact.value.linkedin_url || '',
+      social_youtube: contact.value.youtube_url || '',
+      social_tiktok: contact.value.tiktok_url || '',
+      social_ureport: contact.value.social_ureport || '',
+      social_safepal: contact.value.social_safepal || ''
     }
 
     await api.siteSettings.update(payload)
@@ -689,7 +691,7 @@ const saveContact = async () => {
     await loadContact()
   } catch (error) {
     console.error('Failed to save authoritative settings:', error)
-    toast.error('Failed to save settings')
+    toast.error(apiErrorMessage(error, 'Failed to save settings'))
   } finally {
     contactSaving.value = false
   }

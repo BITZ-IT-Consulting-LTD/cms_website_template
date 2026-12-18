@@ -34,7 +34,7 @@
         <!-- Partner Name & Type -->
         <p class="partner-name">{{ partner.name }}</p>
         <span v-if="partner.partner_type" class="partner-type">
-          {{ formatPartnerType(partner.partner_type) }}
+          {{ partner.partner_type_display || formatPartnerType(partner.partner_type) }}
         </span>
       </a>
 
@@ -57,7 +57,7 @@
         </div>
         <p class="partner-name">{{ partner.name }}</p>
         <span v-if="partner.partner_type" class="partner-type">
-          {{ formatPartnerType(partner.partner_type) }}
+          {{ partner.partner_type_display || formatPartnerType(partner.partner_type) }}
         </span>
       </div>
     </div>
@@ -76,12 +76,14 @@
     const types = {
       'GOVERNMENT': 'Government',
       'NGO': 'NGO',
+      'UN_AGENCY': 'UN Agency',
       'INTERNATIONAL': 'International',
       'CORPORATE': 'Corporate',
       'ACADEMIC': 'Academic',
       'OTHER': 'Partner'
     }
-    return types[type] || type
+    // Never the stored code: UN_AGENCY reads "Un Agency" at worst.
+    return types[type] || String(type).toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
   }
 </script>
 

@@ -9,6 +9,7 @@ class FAQCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = FAQCategory
         fields = ['id', 'name', 'slug', 'description', 'order', 'faq_count']
+        read_only_fields = ['slug']
     
     def get_faq_count(self, obj):
         return obj.faqs.filter(is_active=True).count()

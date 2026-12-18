@@ -1,6 +1,5 @@
 from rest_framework import generics, permissions, filters
 from rest_framework.response import Response
-from rest_framework.exceptions import PermissionDenied
 from .models import Video, VideoCategory
 from .serializers import (
     VideoSerializer, VideoListSerializer, VideoCategorySerializer
@@ -93,14 +92,8 @@ class VideoDetailView(generics.RetrieveUpdateDestroyAPIView):
         return Video.objects.select_related('category', 'author').all()
     
     def perform_update(self, serializer):
-        # Only allow author or admin to update
-        video = self.get_object()
-        if video.author != self.request.user and not self.request.user.is_staff:
-            raise PermissionDenied("You can only edit your own videos")
+        # IsEditorOrReadOnly has already required 'manage_videos', which covers
+        # every video: an author/is_staff check here used to lock editors out of
+        # videos uploaded by a colleague.
         serializer.save(last_updated_by=self.request.user)
-    
-    def perform_destroy(self, instance):
-        # Only allow author or admin to delete
-        if instance.author != self.request.user and not self.request.user.is_staff:
-            raise PermissionDenied("You can only delete your own videos")
-        instance.delete()
+

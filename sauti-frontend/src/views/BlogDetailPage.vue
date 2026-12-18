@@ -367,8 +367,13 @@
   const formattedContent = computed(() => {
     if (!post.value?.content) return ''
     const raw = String(post.value.content)
-    if (/<[^>]+>/.test(raw)) return raw
-    return raw.split(/\n\n+/).map(p => p.trim()).filter(Boolean).map(p => `<p>${p}</p>`).join('')
+    if (/<\/?[a-z][^>]*>/i.test(raw)) return raw
+    // Older posts are plain text. Blank lines separate paragraphs; if there are
+    // none, each line is a paragraph, so the text doesn't run together as a block.
+    const text = raw.replace(/\r\n?/g, '\n').replace(/</g, '&lt;').trim()
+    const separator = /\n\s*\n/.test(text) ? /\n\s*\n/ : /\n/
+    return text.split(separator).map(p => p.trim()).filter(Boolean)
+      .map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')
   })
 
   /* ---------------- Gallery + viewer ---------------- */
@@ -574,8 +579,12 @@
   }
 
   /* Article body: read like an article, not a poster. Regular weight, normal
-     line length, left-aligned (justified text opens rivers on narrow columns). */
+     line length, justified as the Sauti team asked. Hyphenation keeps the gaps
+     between words small on narrow screens. An alignment chosen in the editor is
+     an inline style, so it wins over this. */
   :deep(.prose-sauti) {
+    text-align: justify;
+    hyphens: auto;
     font-size: 1.0625rem;
     line-height: 1.75;
     color: rgba(0, 0, 0, 0.8);
@@ -587,6 +596,11 @@
        elsewhere on the site -- it was clamping the article body to about
        half the width of its own column instead of filling it. */
     max-width: none;
+  }
+
+  :deep(.prose-sauti h2),
+  :deep(.prose-sauti h3) {
+    text-align: left;
   }
 
   :deep(.prose-sauti h2) {

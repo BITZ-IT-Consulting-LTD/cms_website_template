@@ -9,6 +9,7 @@
       <div class="flex items-center space-x-3">
         <button
           @click="previewVideo"
+          :disabled="!ready"
           class="btn-secondary flex items-center"
         >
           <EyeIcon class="h-4 w-4 mr-2" />
@@ -17,15 +18,28 @@
         
         <button
           @click="publishVideo"
-          class="btn-success flex items-center"
+          :disabled="!ready || loading"
+          class="btn-success flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <ArrowUpIcon class="h-4 w-4 mr-2" />
-          Publish
+          {{ loading ? 'Saving...' : 'Publish' }}
         </button>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <LoadingState v-if="isEditing && !ready && !loadError" message="Loading video..." />
+
+    <!-- The form stays hidden if the video did not load: saving an empty form would wipe it -->
+    <div v-else-if="loadError" role="alert" class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+      <p class="text-red-800">{{ loadError }}</p>
+      <p class="mt-1 text-sm text-red-700">Nothing has been changed.</p>
+      <div class="mt-4 flex justify-center gap-3">
+        <button type="button" class="btn-primary" @click="loadVideo">Try again</button>
+        <router-link to="/videos" class="btn-outline">Back to videos</router-link>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <!-- Main Content Area -->
       <div class="lg:col-span-2 space-y-6">
         <!-- Video Title -->
@@ -122,16 +136,12 @@
             <div v-if="videoForm.video_type === 'UPLOAD'">
               <label class="block text-sm font-medium text-gray-700 mb-2">Video File</label>
               
-              <div v-if="videoPreview || videoForm.video_file" class="mb-3">
+              <div v-if="videoPreview" class="mb-3">
                 <video
-                  v-if="videoPreview"
                   :src="videoPreview"
                   controls
                   class="w-full h-48 object-contain rounded-lg bg-black"
                 ></video>
-                <div v-else class="w-full h-48 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <p class="text-sm text-gray-600">Video file selected</p>
-                </div>
               </div>
               
               <div v-else class="w-full h-48 bg-gray-100 rounded-lg flex flex-col items-center justify-center mb-3 border-2 border-dashed border-gray-300">
@@ -152,7 +162,7 @@
                 @click="videoInput.click()"
                 class="w-full px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
               >
-                {{ videoForm.video_file ? 'Change Video' : 'Upload Video' }}
+                {{ videoPreview ? 'Change Video' : 'Upload Video' }}
               </button>
               <p class="mt-1 text-xs text-gray-500">Max file size: 500MB</p>
             </div>
@@ -161,16 +171,12 @@
             <div v-if="videoForm.video_type === 'AUDIO'">
               <label class="block text-sm font-medium text-gray-700 mb-2">Audio File</label>
 
-              <div v-if="audioPreview || videoForm.video_file" class="mb-3">
+              <div v-if="audioPreview" class="mb-3">
                 <audio
-                  v-if="audioPreview"
                   :src="audioPreview"
                   controls
                   class="w-full"
                 ></audio>
-                <div v-else class="w-full h-24 bg-gray-100 rounded-lg flex items-center justify-center">
-                  <p class="text-sm text-gray-600">Audio file selected</p>
-                </div>
               </div>
 
               <div v-else class="w-full h-24 bg-gray-100 rounded-lg flex flex-col items-center justify-center mb-3 border-2 border-dashed border-gray-300">
@@ -191,7 +197,7 @@
                 @click="audioInput.click()"
                 class="w-full px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
               >
-                {{ videoForm.video_file ? 'Change Audio' : 'Upload Audio' }}
+                {{ audioPreview ? 'Change Audio' : 'Upload Audio' }}
               </button>
               <p class="mt-1 text-xs text-gray-500">Max file size: 500MB</p>
             </div>
@@ -251,11 +257,14 @@
               v-model="videoForm.category_id"
               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
             >
-              <option :value="null">Select category</option>
+              <option :value="null">No category</option>
               <option v-for="cat in videoCategories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
             </select>
+            <p v-if="!videoCategories.length" class="mt-1 text-xs text-gray-500">
+              No categories yet. Add them under Settings &gt; Categories.
+            </p>
           </div>
-          
+
           <!-- Language -->
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 mb-2">Language</label>
@@ -356,6 +365,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { useVideosStore } from '@/stores/videos'
+import { LoadingState } from '@/components/admin'
+import { apiErrorMessage } from '@/utils/filters'
 import {
   EyeIcon,
   ArrowUpIcon,
@@ -375,6 +386,8 @@ const videoInput = ref(null)
 const audioInput = ref(null)
 const thumbnailInput = ref(null)
 const loading = ref(false)
+const ready = ref(false) // true once the form holds the real video (or is a new one)
+const loadError = ref('')
 const thumbnailPreview = ref(null)
 const videoPreview = ref(null)
 const videoPreviewObjectUrl = ref(null)
@@ -562,6 +575,7 @@ const publishVideo = () => {
 }
 
 const saveChanges = async (forceStatus = null) => {
+  if (!ready.value || loading.value) return
   if (!videoForm.value.title.trim()) {
     toast.error('Please enter a video title')
     return
@@ -581,15 +595,7 @@ const saveChanges = async (forceStatus = null) => {
       is_featured: videoForm.value.is_featured || false
     }
     
-    // Add category_id only if selected (ensure it's a number)
-    if (videoForm.value.category_id) {
-      const categoryId = typeof videoForm.value.category_id === 'number' 
-        ? videoForm.value.category_id 
-        : parseInt(videoForm.value.category_id, 10)
-      if (!isNaN(categoryId) && categoryId > 0) {
-        videoData.category_id = categoryId
-      }
-    }
+    videoData.category_id = videoForm.value.category_id // null clears it
     
     // Handle video source based on video_type
     if (videoForm.value.video_type === 'UPLOAD' || videoForm.value.video_type === 'AUDIO') {
@@ -633,14 +639,6 @@ const saveChanges = async (forceStatus = null) => {
     }
     // If it's an existing URL (string), we don't send anything, backend keeps the old image.
     
-    // Debug: Log the data being sent (without file objects for cleaner console)
-    const debugData = {
-      ...videoData,
-      thumbnail: videoData.thumbnail instanceof File ? `File: ${videoData.thumbnail.name} (${(videoData.thumbnail.size / 1024 / 1024).toFixed(2)}MB)` : (videoData.thumbnail || 'No file'),
-      video_file: videoData.video_file instanceof File ? `File: ${videoData.video_file.name} (${(videoData.video_file.size / 1024 / 1024).toFixed(2)}MB)` : (videoData.video_file || 'No file')
-    }
-    console.log('Video data being sent:', debugData)
-
     if (isEditing.value) {
       const updatedVideo = await videosStore.updateVideo(videoKey.value, videoData)
       // Update form with new thumbnail URL from response
@@ -659,72 +657,45 @@ const saveChanges = async (forceStatus = null) => {
     }
   } catch (err) {
     console.error('Save error:', err)
-    
-    // Extract detailed error message
-    let errorMessage = 'Failed to save video'
-    
-    // Handle network errors
-    if (err.code === 'ERR_NETWORK' || err.message?.includes('Network Error') || err.message?.includes('Connection refused')) {
-      errorMessage = 'Cannot connect to server. Please ensure the backend server is running on http://localhost:8000'
-      console.error('Network error - backend server may not be running')
-    } else if (err.response?.data) {
-      const data = err.response.data
-      
-      // Handle Django REST Framework validation errors
-      if (data.detail) {
-        errorMessage = data.detail
-      } else if (typeof data === 'object') {
-        // Collect all field errors
-        const fieldErrors = []
-        Object.keys(data).forEach(field => {
-          if (Array.isArray(data[field])) {
-            fieldErrors.push(`${field}: ${data[field].join(', ')}`)
-          } else if (typeof data[field] === 'string') {
-            fieldErrors.push(`${field}: ${data[field]}`)
-          } else {
-            fieldErrors.push(`${field}: ${JSON.stringify(data[field])}`)
-          }
-        })
-        if (fieldErrors.length > 0) {
-          errorMessage = fieldErrors.join('; ')
-        }
-      } else if (typeof data === 'string') {
-        errorMessage = data
-      }
-    } else if (err.message) {
-      errorMessage = err.message
-    }
-    
-    toast.error(errorMessage)
+    toast.error(apiErrorMessage(err, 'Failed to save video'))
   } finally {
     loading.value = false
   }
 }
 
-onMounted(async () => {
-  await videosStore.fetchCategories()
-  
-  if (isEditing.value) {
-    try {
-      const video = await videosStore.fetchVideo(videoKey.value)
-      videoForm.value = {
-        title: video.title || '',
-        description: video.description || '',
-        youtube_url: video.youtube_url || '',
-        video_file: null, // Don't load existing file, just URL reference
-        video_type: video.video_type || 'YOUTUBE',
-        category_id: video.category?.id || null,
-        status: video.status?.toUpperCase() || 'DRAFT',
-        language: video.language || 'en',
-        is_featured: video.is_featured || false,
-        thumbnail: video.thumbnail || null,
-        scheduled_publish_at: video.scheduled_publish_at ? toLocalDatetimeString(new Date(video.scheduled_publish_at)) : null
-      }
-    } catch (err) {
-      console.error('Failed to load video:', err)
-      toast.error('Failed to load video data')
-      router.push('/videos')
+const loadVideo = async () => {
+  loadError.value = ''
+  try {
+    const video = await videosStore.fetchVideo(videoKey.value)
+    videoForm.value = {
+      title: video.title || '',
+      description: video.description || '',
+      youtube_url: video.youtube_url || '',
+      video_file: null, // set only when a new file is picked; the saved one is shown as the preview
+      video_type: video.video_type || 'YOUTUBE',
+      category_id: video.category?.id || null,
+      status: video.status?.toUpperCase() || 'DRAFT',
+      language: video.language || 'en',
+      is_featured: video.is_featured || false,
+      thumbnail: video.thumbnail || null,
+      scheduled_publish_at: video.scheduled_publish_at ? toLocalDatetimeString(new Date(video.scheduled_publish_at)) : null
     }
+    if (video.video_file && video.video_type === 'UPLOAD') videoPreview.value = video.video_file
+    if (video.video_file && video.video_type === 'AUDIO') audioPreview.value = video.video_file
+    ready.value = true
+  } catch (err) {
+    console.error('Failed to load video:', err)
+    loadError.value = err.response?.status === 404
+      ? 'This video could not be found. It may have been deleted.'
+      : apiErrorMessage(err, 'The video could not be loaded.')
   }
+}
+
+onMounted(() => {
+  // Not awaited: waiting for categories first left an empty form on screen that
+  // could be saved over the real video.
+  videosStore.fetchCategories()
+  if (isEditing.value) loadVideo()
+  else ready.value = true
 })
 </script>

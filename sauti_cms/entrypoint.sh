@@ -60,6 +60,12 @@ python manage.py populate_sitesettings
 echo "Running FAQs population (additive)..."
 python manage.py populate_faqs
 
+echo "Running help services population (only when there are none)..."
+python manage.py populate_help_services
+
+echo "Creating cache table..."
+python manage.py createcachetable
+
 echo "Collecting static files..."
 python manage.py collectstatic --noinput --clear
 
@@ -70,9 +76,10 @@ else
     # Fallback if file missing
     python manage.py shell << END
 from django.contrib.auth import get_user_model
+from users.models import Role
 User = get_user_model()
 if not User.objects.filter(username='admin').exists():
-    User.objects.create_superuser('admin', 'admin@sauti.org', 'changeme123', role='ADMIN')
+    User.objects.create_superuser('admin', 'admin@sauti.org', 'changeme123', role=Role.objects.filter(slug='admin').first())
     print('Fallback: Superuser created: admin/changeme123')
 END
 fi

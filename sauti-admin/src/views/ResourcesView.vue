@@ -9,13 +9,18 @@
       <StatCard label="Total Resources" :value="stats.total" :icon="FolderOpenIcon" color="blue" />
       <StatCard label="Published" :value="stats.published" :icon="CheckCircleIcon" color="green" />
       <StatCard label="Total Downloads" :value="stats.downloads" :icon="ArrowDownTrayIcon" color="purple" />
-      <StatCard label="This Month" :value="stats.thisMonth" :icon="CalendarIcon" color="orange" />
+      <StatCard label="Categories" :value="stats.categories" :icon="FolderIcon" color="orange" />
     </StatsGrid>
 
     <!-- Filters -->
     <FilterBar v-model="filters" search-placeholder="Search resources..." :status-options="statusOptions"
-      status-label="All Status" :custom-options="categoryOptions" custom-label="All Categories">
+      status-label="All Status">
       <template #custom-filter>
+        <select v-model="filterCategory" aria-label="Category"
+          class="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500">
+          <option value="">All Categories</option>
+          <option v-for="option in categoryOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
         <select v-model="filterLanguage"
           class="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500">
           <option value="">All Languages</option>
@@ -97,11 +102,6 @@
                 class="flex-1 min-w-0 btn-outline !px-2 text-xs sm:text-sm flex items-center justify-center" title="Download file">
                 <ArrowDownTrayIcon class="h-4 w-4 mr-1 shrink-0" />
                 <span class="truncate">Download</span>
-              </button>
-              <button @click="duplicateResource(resource)"
-                class="flex-1 min-w-0 btn-outline !px-2 text-xs sm:text-sm flex items-center justify-center" title="Duplicate resource">
-                <DocumentDuplicateIcon class="h-4 w-4 mr-1 shrink-0" />
-                <span class="truncate">Copy</span>
               </button>
               <button @click="deleteResource(resource)"
                 class="flex-1 min-w-0 btn-danger !px-2 text-xs sm:text-sm flex items-center justify-center" title="Delete resource">
@@ -292,6 +292,8 @@
   import { useResourcesStore } from '@/stores/resources'
   import { useToast } from 'vue-toastification'
   import { useModal } from '@/composables'
+  import { api } from '@/utils/api'
+  import { apiErrorMessage } from '@/utils/filters'
   import { PageHeader, StatsGrid, StatCard, FilterBar, EmptyState } from '@/components/admin'
   import ResourcePreviewModal from '@/components/previews/ResourcePreviewModal.vue'
   import {
@@ -300,11 +302,9 @@
     FolderOpenIcon,
     CheckCircleIcon,
     ArrowDownTrayIcon,
-    CalendarIcon,
     EyeIcon,
     PencilIcon,
     TrashIcon,
-    DocumentDuplicateIcon,
     FolderIcon,
     DocumentTextIcon,
     PhotoIcon,
@@ -328,7 +328,7 @@
     total: 0,
     published: 0,
     downloads: 0,
-    thisMonth: 0
+    categories: 0
   })
 
   // Filters using FilterBar pattern
@@ -362,20 +362,7 @@
   ]
 
   const categoryOptions = computed(() => {
-    const predefined = [
-      { value: 'guides', label: 'Guides & Manuals' },
-      { value: 'posters', label: 'Posters & Infographics' },
-      { value: 'training', label: 'Training Materials' },
-      { value: 'research', label: 'Research Reports' },
-      { value: 'policy', label: 'Policy Documents' }
-    ]
-
-    // Add categories from store if available
-    if (Array.isArray(categories.value) && categories.value.length > 0) {
-      return categories.value.map(c => ({ value: c.name, label: c.name }))
-    }
-
-    return predefined
+    return (categories.value || []).map(c => ({ value: c.name, label: c.name }))
   })
 
   // Legacy modal state for existing modals
@@ -423,7 +410,7 @@
     return resources.value.filter(resource => {
       const matchesSearch = !searchQuery.value ||
         resource.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-        resource.description.toLowerCase().includes(searchQuery.value.toLowerCase())
+        resource.description?.toLowerCase().includes(searchQuery.value.toLowerCase())
 
       const matchesCategory = !filterCategory.value ||
         (resource.category && resource.category.name === filterCategory.value)
@@ -500,7 +487,6 @@
   const selectedResource = ref(null)
 
   const viewResource = (resource) => {
-    console.log('View resource clicked:', resource)
     if (!resource) {
       console.error('Resource is null or undefined')
       toast.error('Resource not found')
@@ -515,11 +501,6 @@
 
     selectedResource.value = resource
     isPreviewOpen.value = true
-    console.log('Preview modal should open:', {
-      isOpen: isPreviewOpen.value,
-      resource: selectedResource.value,
-      fileUrl: resource.file
-    })
   }
 
   const closePreview = () => {
@@ -554,6 +535,8 @@
       full = await resourcesStore.fetchResource(resource.slug)
     } catch (e) {
       console.error('Failed to load full resource for edit:', e)
+      toast.error(apiErrorMessage(e, 'The resource could not be loaded for editing.'))
+      return
     }
     editForm.value = {
       id: full.id,
@@ -576,27 +559,8 @@
         await fetchResources()
       } catch (error) {
         console.error('Delete error:', error)
-        toast.error('Failed to delete resource')
+        toast.error(apiErrorMessage(error, 'Failed to delete resource'))
       }
-    }
-  }
-
-  const duplicateResource = async (resource) => {
-    try {
-      const duplicateData = {
-        title: `${resource.title} (Copy)`,
-        description: resource.description || '',
-        category: resource.category?.id || '',
-        language: resource.language || 'en',
-        status: 'DRAFT'
-      }
-
-      await resourcesStore.createResource(duplicateData)
-      toast.success(`"${resource.title}" duplicated successfully`)
-      await fetchResources()
-    } catch (err) {
-      console.error('Duplicate error:', err)
-      toast.error('Failed to duplicate resource')
     }
   }
 
@@ -609,7 +573,7 @@
       await fetchResources()
     } catch (error) {
       console.error('Create error:', error)
-      toast.error('Failed to create resource')
+      toast.error(apiErrorMessage(error, 'Failed to create resource'))
     }
   }
 
@@ -621,7 +585,7 @@
       await fetchResources()
     } catch (error) {
       console.error('Update error:', error)
-      toast.error('Failed to update resource')
+      toast.error(apiErrorMessage(error, 'Failed to update resource'))
     }
   }
 
@@ -666,27 +630,15 @@
 
   const fetchResources = async () => {
     try {
-      await resourcesStore.fetchResources()
-      await resourcesStore.fetchCategories()
-      console.log('Resources loaded:', resources.value)
-      console.log('Categories loaded:', categories.value)
-      updateStats()
+      const [, , { data }] = await Promise.all([
+        resourcesStore.fetchResources(),
+        resourcesStore.fetchCategories(),
+        api.resources.stats()
+      ])
+      stats.value = data
     } catch (error) {
       console.error('Failed to fetch resources:', error)
-      toast.error('Failed to load resources')
-    }
-  }
-
-  const updateStats = () => {
-    const total = resources.value.length
-    const published = resources.value.filter(r => r.status === 'PUBLISHED' || r.status === 'published').length
-    const downloads = resources.value.reduce((sum, r) => sum + (r.download_count || 0), 0)
-
-    stats.value = {
-      total,
-      published,
-      downloads,
-      thisMonth: Math.floor(downloads * 0.3) // Mock calculation
+      toast.error(apiErrorMessage(error, 'Failed to load resources'))
     }
   }
 

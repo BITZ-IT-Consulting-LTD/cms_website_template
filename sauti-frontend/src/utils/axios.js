@@ -133,6 +133,7 @@ export const api = {
     list: (params) => apiClient.get('/resources/', { params }),
     get: (slug) => apiClient.get(`/resources/${slug}/`),
     categories: () => apiClient.get('/resources/categories/'),
+    countDownload: (slug) => apiClient.post(`/resources/${slug}/download/`),
   },
 
   // FAQs endpoints

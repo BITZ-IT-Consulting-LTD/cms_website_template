@@ -13,14 +13,15 @@ class ResourceCategorySerializer(serializers.ModelSerializer):
 
 class ResourceListSerializer(serializers.ModelSerializer):
     """Serializer for listing resources"""
-    category_name = serializers.CharField(source='category.name', read_only=True)
+    category = ResourceCategorySerializer(read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True, default=None)
     file = serializers.SerializerMethodField()
     thumbnail = serializers.SerializerMethodField()
     
     class Meta:
         model = Resource
         fields = [
-            'id', 'title', 'slug', 'description', 'category_name',
+            'id', 'title', 'slug', 'description', 'category', 'category_name',
             'file', 'file_size', 'file_type', 'thumbnail', 'language',
             'status', 'download_count', 'is_featured', 'published_at'
         ]

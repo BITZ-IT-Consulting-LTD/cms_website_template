@@ -11,6 +11,9 @@ class PartnerContactMixin:
     the primary Partner.phone/Partner.email.
     """
 
+    def get_partner_type_display(self, obj):
+        return obj.get_partner_type_display()
+
     def get_phone_numbers(self, obj):
         """Return the partner's phone numbers as a list of strings."""
         numbers = [p.phone for p in obj.phones.all() if p.phone]
@@ -54,6 +57,7 @@ class PartnerContactMixin:
 
 class PartnerSerializer(PartnerContactMixin, serializers.ModelSerializer):
     """Serializer for Partner model"""
+    partner_type_display = serializers.SerializerMethodField()
     logo_url = serializers.SerializerMethodField()
     logo_thumbnail_url = serializers.SerializerMethodField()
     phone_numbers = serializers.SerializerMethodField()
@@ -62,7 +66,7 @@ class PartnerSerializer(PartnerContactMixin, serializers.ModelSerializer):
     class Meta:
         model = Partner
         fields = [
-            'id', 'name', 'slug', 'description', 'partner_type',
+            'id', 'name', 'slug', 'description', 'partner_type', 'partner_type_display',
             'logo', 'logo_url', 'logo_thumbnail_url', 'website_url', 'email', 'email_addresses',
             'phone', 'phone_numbers', 'order',
             'is_active', 'is_featured', 'created_at', 'updated_at'
@@ -146,6 +150,7 @@ class PartnerSerializer(PartnerContactMixin, serializers.ModelSerializer):
 
 class PartnerListSerializer(PartnerContactMixin, serializers.ModelSerializer):
     """Simplified serializer for listing partners"""
+    partner_type_display = serializers.SerializerMethodField()
     logo_url = serializers.SerializerMethodField()
     logo_thumbnail_url = serializers.SerializerMethodField()
     phone_numbers = serializers.SerializerMethodField()
@@ -155,5 +160,5 @@ class PartnerListSerializer(PartnerContactMixin, serializers.ModelSerializer):
         model = Partner
         fields = [
             'id', 'name', 'slug', 'logo', 'logo_url', 'logo_thumbnail_url', 'website_url',
-            'partner_type', 'is_featured', 'phone', 'phone_numbers', 'email', 'email_addresses'
+            'partner_type', 'partner_type_display', 'is_featured', 'phone', 'phone_numbers', 'email', 'email_addresses'
         ]

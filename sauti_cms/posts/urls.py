@@ -3,7 +3,7 @@ from .views import (
     PostListCreateView, PostDetailView,
     CategoryListView, CategoryDetailView, TagListView,
     PostImageListCreateView, PostImageDetailView,
-    PostPreviewTokenView
+    PostPreviewTokenView, ContentImageUploadView
 )
 from cms.views import HistoryAPIView
 from .models import Post
@@ -15,6 +15,9 @@ urlpatterns = [
     path('categories/', CategoryListView.as_view(), name='category-list'),
     path('categories/<int:pk>/', CategoryDetailView.as_view(), name='category-detail'),
     path('tags/', TagListView.as_view(), name='tag-list'),
+
+    # Pictures placed inside the post text (must come before slug patterns)
+    path('content-images/', ContentImageUploadView.as_view(), name='content-image-upload'),
 
     # Gallery images (must come before slug patterns; keyed by numeric post id)
     path('<int:post_id>/images/', PostImageListCreateView.as_view(), name='post-image-list'),

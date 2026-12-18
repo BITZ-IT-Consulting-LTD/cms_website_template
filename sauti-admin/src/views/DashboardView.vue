@@ -6,6 +6,12 @@
       description="Manage your website content, blog posts, videos, and resources"
     />
 
+    <div v-if="loadFailed" role="alert"
+      class="bg-red-50 border border-red-200 rounded-lg p-4 flex flex-wrap items-center gap-3 text-sm text-red-800">
+      <p class="flex-1">Some dashboard figures could not be loaded, so they may be missing or out of date.</p>
+      <button type="button" class="font-semibold underline" @click="loadDashboard(true)">Try again</button>
+    </div>
+
     <!-- Stats Cards -->
     <StatsGrid>
       <StatCard
@@ -25,7 +31,7 @@
       <StatCard
         label="Resolved"
         :value="stats.resolvedReports"
-        subtitle="Successfully closed"
+        subtitle="Resolved or closed"
         :icon="CheckCircleIcon"
         color="green"
       />
@@ -93,8 +99,6 @@
                 <option value="">All Content</option>
                 <option value="blog">Blogs</option>
                 <option value="video">Videos</option>
-                <option value="resource">Resources</option>
-                <option value="faq">FAQs</option>
               </select>
             </div>
             
@@ -148,7 +152,7 @@
               </tr>
             </thead>
             <tbody class="bg-white">
-              <tr v-for="item in filteredContent" :key="item.id" class="table-row">
+              <tr v-for="item in filteredContent" :key="`${item.type}-${item.id}`" class="table-row">
                 <td class="table-cell">
                   <div class="text-sm font-semibold text-gray-900">{{ item.title }}</div>
                   <div class="text-xs text-gray-500 mt-1">{{ item.excerpt || 'No excerpt available' }}</div>
@@ -184,14 +188,6 @@
                     >
                       <EyeIcon v-if="item.status === 'published'" class="h-4 w-4" />
                       <EyeSlashIcon v-else class="h-4 w-4" />
-                    </button>
-                    
-                    <button
-                      @click="duplicateItem(item)"
-                      class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-all duration-300"
-                      title="Duplicate"
-                    >
-                      <DocumentDuplicateIcon class="h-4 w-4" />
                     </button>
                     
                     <button
@@ -235,6 +231,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDashboardStore } from '@/stores/dashboard'
 import { useToast } from 'vue-toastification'
+import { api } from '@/utils/api'
+import { apiErrorMessage } from '@/utils/filters'
 import BlogPreviewModal from '@/components/previews/BlogPreviewModal.vue'
 import { PageHeader, StatsGrid, StatCard } from '@/components/admin'
 import {
@@ -245,7 +243,6 @@ import {
   DocumentTextIcon,
   VideoCameraIcon,
   MagnifyingGlassIcon,
-  DocumentDuplicateIcon,
   FolderOpenIcon,
   QuestionMarkCircleIcon,
   ClipboardDocumentListIcon,
@@ -264,12 +261,19 @@ const filters = ref({
   status: ''
 })
 
-const stats = computed(() => ({
-  totalReports: dashboardStore.stats.reports?.total || 0,
-  pendingReports: dashboardStore.stats.reports?.pending || 0,
-  resolvedReports: (dashboardStore.stats.reports?.total || 0) - (dashboardStore.stats.reports?.pending || 0),
-  totalResources: dashboardStore.stats.content?.resources?.total || 0
-}))
+// "–" means not known (still loading, failed, or no access). A 0 here must
+// always be a real zero: staff use it to decide whether a case is waiting.
+const stats = computed(() => {
+  const { reports, content } = dashboardStore.stats || {}
+  const seesReports = reports && reports.can_view !== false
+  return {
+    totalReports: seesReports ? reports.total : '–',
+    pendingReports: seesReports ? reports.pending : '–',
+    resolvedReports: seesReports ? reports.resolved : '–',
+    totalResources: content?.resources?.total ?? '–'
+  }
+})
+const loadFailed = ref(false)
 const contentList = computed(() => dashboardStore.contentList)
 const loading = computed(() => dashboardStore.loading)
 
@@ -314,8 +318,7 @@ const viewItem = (item) => {
     selectedItem.value = item
     isPreviewOpen.value = true
   } else if (item.type === 'video') {
-    // For videos, open the YouTube link
-    toast.info('Video preview via YouTube coming soon')
+    router.push(`/videos/${item.slug || item.id}/edit`)
   }
 }
 
@@ -324,44 +327,27 @@ const closePreview = () => {
   selectedItem.value = null
 }
 
-const duplicateItem = async (item) => {
+const deleteItem = async (item) => {
+  if (!confirm(`Delete "${item.title}"? This cannot be undone.`)) return
+
   try {
-    // This would call the appropriate store method to duplicate content
-    toast.success(`"${item.title}" duplicated successfully`)
-    // Refresh the content list
-    await dashboardStore.fetchContentList()
+    await (item.type === 'blog' ? api.posts : api.videos).delete(item.slug)
+    toast.success('Content deleted')
+    await loadDashboard(true)
   } catch (err) {
-    console.error('Duplicate error:', err)
-    toast.error('Failed to duplicate content')
+    console.error('Delete error:', err)
+    toast.error(apiErrorMessage(err, 'Failed to delete content'))
   }
 }
 
-const deleteItem = async (item) => {
-  if (!confirm(`Are you sure you want to delete "${item.title}"?`)) {
-    return
-  }
-  
-  try {
-    // This would call the appropriate store method
-    toast.success('Content deleted successfully')
-    // Refresh the content list
-    await dashboardStore.fetchContentList()
-  } catch (err) {
-    console.error('Delete error:', err)
-    toast.error('Failed to delete content')
-  }
+async function loadDashboard(force = false) {
+  const results = await Promise.allSettled([
+    dashboardStore.fetchStats(force),
+    dashboardStore.fetchContentList(force)
+  ])
+  loadFailed.value = results.some(r => r.status === 'rejected')
 }
 
 // Lifecycle
-onMounted(async () => {
-  try {
-    await Promise.all([
-      dashboardStore.fetchStats(),
-      dashboardStore.fetchContentList()
-    ])
-  } catch (err) {
-    console.error('Failed to load dashboard data:', err)
-    toast.error('Failed to load dashboard data')
-  }
-})
+onMounted(() => loadDashboard())
 </script>

@@ -31,7 +31,7 @@
         <!-- Content Preview -->
         <div class="h-48 bg-gray-50 flex items-center justify-center relative">
           <!-- Photo Preview -->
-          <img v-if="upload.type === 'photo' && upload.currentValue" :src="getImageUrl(upload.currentValue)"
+          <img v-if="upload.type === 'photo' && upload.value" :src="getImageUrl(upload.value)"
             :alt="upload.label" class="max-w-full max-h-full object-contain" @error="handleImageError" />
           <!-- Heading Preview -->
           <div v-else-if="upload.type === 'heading'" class="text-center p-4">
@@ -626,7 +626,7 @@
 
   const previewUpload = (upload) => {
     const frontendUrl = import.meta.env.VITE_FRONTEND_URL || 'http://localhost:3000'
-    const pageSlug = pages.value.find(p => p.id === upload.page)?.slug || upload.page
+    const pageSlug = pages.value.find(p => p.id === upload.page)?.slug ?? ''
     const url = `${frontendUrl}/${pageSlug}`
     window.open(url, '_blank')
     toast.info('Opening frontend page in new tab...')
